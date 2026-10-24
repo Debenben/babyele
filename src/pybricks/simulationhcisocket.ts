@@ -32,7 +32,7 @@ export class SimulationHciSocket extends EventEmitter implements SocketAbstracti
   }
 
   write(data: Buffer) {
-    //console.log("simulation socket received", data);
+    // console.log("simulation socket received", data);
     this.currentData = data;
   }
 }
@@ -122,7 +122,7 @@ class SimulationTiltSensor {
     this.acceleration = acceleration;
   }
   getAcceleration() {
-    return this.acceleration.map(e => e + 100*Math.random());
+    return this.acceleration.map(e => e + 100*(Math.random() - 0.5));
   }
 }
 
@@ -130,10 +130,13 @@ class SimulationPybricksHub {
   socket: SimulationHciSocket
   hubId: number
   broadcastInterval;
+  executionInterval;
   motors: SimulationMotor[]
   tiltSensors : SimulationTiltSensor[]
   currentCommand : Buffer
   currentChecksum : number
+  commandStorage : Buffer[]
+  executionQueue : Buffer[]
 
   constructor(socket: SimulationHciSocket, hubId: number) {
     console.log("construction simulation hub with id", hubId);
@@ -148,6 +151,8 @@ class SimulationPybricksHub {
       this.motors = [new SimulationMotor(0.0882), new SimulationMotor(0.0882), new SimulationMotor(0.0756), new SimulationMotor(0.0756)];
       this.tiltSensors = [new SimulationTiltSensor([0, 0, 9800])];
     }
+    this.commandStorage = new Array<Buffer>(255).fill(Buffer.allocUnsafe(30));
+    this.executionQueue = [];
     this.broadcastInterval = setRandomInterval(() => {
       var data = Buffer.allocUnsafe(45);
       data.writeUInt8(0xff, 15); // manufacturer data
@@ -175,7 +180,7 @@ class SimulationPybricksHub {
 	data.writeInt16LE(bottomAcceleration[1], 34);
 	data.writeInt16LE(bottomAcceleration[2], 36);
 	data.writeInt16LE(0x2222, 38); //colorDistanceSensor
-        data.writeInt8(-Math.round(80*Math.random()), 40);
+        data.writeInt8(-Math.round(80*Math.random()), 40); //rssi
       }
       else {
         data.writeInt16LE(this.motors[1].getRotation(), 30);
@@ -185,11 +190,38 @@ class SimulationPybricksHub {
         data.writeInt16LE(this.motors[1].getSpeed(), 38);
         data.writeInt16LE(this.motors[2].getSpeed(), 40);
         data.writeInt16LE(this.motors[3].getSpeed(), 42);
-        data.writeInt8(-Math.round(80*Math.random()), 44);
+        data.writeInt8(-Math.round(80*Math.random()), 44); //rssi
       }
       this.socket.emit('data', data);
       //console.log("simulation socket sending", data);
     }, 30 + 30*Math.random(), 200 + 200*Math.random());
+
+    this.executionInterval = setRandomInterval(() => {
+      if(this.executionQueue.length) {
+        const slotId = this.executionQueue[0];
+	const command = this.commandStorage[slotId];
+        this.executeCommand(command);
+	if(command[0] != 2) this.executionQueue.slice(1); // not CMD_ANGLE
+	else { // CMD_ANGLE
+	  const tol = 20;
+          if(this.hubId < 5) {
+            const diff = this.motors[0].getRotation() - command.readInt16LE(6*this.hubId - 1);
+	    if(diff*diff > tol*tol) return;
+          }
+          else {
+            let diff = this.motors[0].getRotation() - command.readInt16LE(12*this.hubId - 59);
+	    if(diff*diff > tol*tol) return;
+            diff = this.motors[1].getRoation() - command.readInt16LE(12*this.hubId - 57);
+	    if(diff*diff > tol*tol) return;
+            diff = this.motors[2].getRotation() - command.readInt16LE(12*this.hubId - 53);
+	    if(diff*diff > tol*tol) return;
+            diff = this.motors[3].getRotation() - command.readInt16LE(12*this.hubId - 51);
+	    if(diff*diff > tol*tol) return;
+          }
+        }
+        this.executionQueue.slice(1);
+      }
+    }, 20 + 10*Math.random(), 30 + 10*Math.random());
   }
 
   processBroadcast() {
@@ -197,79 +229,83 @@ class SimulationPybricksHub {
     if(!data) return;
     if(data.length != 36) return;
     if(data.readUInt32BE(6) != 0xff970300) return; // manufacturer data, lego, lego, channel 0
-    if(data.readUInt8(10) != 0xd9) return; // binary array and length
-    const command = data.readUInt8(11);
+    let command = data.readUInt8(10) >> 5; // true or false or binary -> speed or angle or subcmd
+    if(command == 6) command = 0; // binary array and length -> subcmd
+    else if(data.readUInt8(11) != 0xd8) return;
+    const cmdData = Buffer.from(data.subarray(11, 36));
+    cmdData[0] = command;
+    if(this.currentCommand && cmdData.equals(this.currentCommand)) return;
+    this.executionQueue = [];
+    let checksum = 0;
+    for(let i=0; i<25; i++) checksum ^= cmdData.readUInt8(i);
+    this.currentChecksum = checksum;
+    this.currentCommand = cmdData;
+    this.executeCommand(cmdData);
+  }
+
+  executeCommand(data) {
+    let command = data.readUInt8(0);
     if(command == 0) { //SUBCMD
-      const subcmd = data.readUInt8(12);
+      const subcmd = data.readUInt8(1);
       if(subcmd == 1) {
-        console.log("shutting down simulation hub id", this.hubId);
-        this.broadcastInterval.clear();
-        this.processBroadcast = (data) => {return;};
+        const hubId  = data.readUInt8(2);
+	if(hubId == this.hubId || hubId == 0) {
+          console.log("shutting down simulation hub id", this.hubId);
+          this.broadcastInterval.clear();
+          this.executionInterval.clear();
+          this.processBroadcast = (data) => {return;};
+	}
       }
       else if(subcmd == 2) {
-        console.log("simulation hub", this.hubId, "received STORE_I");
+        console.log("simulation hub", this.hubId, "received STORE_I:", data);
+	data.copy(this.commandStorage, 0, 2, 20);
       }
       else if(subcmd == 3) {
-        console.log("simulation hub", this.hubId, "received STORE_II");
+        console.log("simulation hub", this.hubId, "received STORE_II:", data);
+	data.copy(this.commandStorage, 18, 8, 20);
       }
       else if(subcmd == 4) {
-        console.log("simulation hub", this.hubId, "received EXECUTE");
+        console.log("simulation hub", this.hubId, "received EXECUTE:", data);
+	this.executionQueue = Buffer.concat([data.subarray(2, 25), this.executionQueue]);
       }
-      else if(subcmd == 5) {
-        console.log("simulation hub", this.hubId, "received RESET_I");
-      }
-      else if(subcmd == 6) {
-        if(this.currentCommand.readUInt8(11) != 0 || this.currentCommand.readUInt8(12) != 5) {
-          console.log("simulation hub", this.hubId, "received incorrect reset command sequence");
-	  return;
-	}
+      else if((this.hubId == 1 || this.hubId == 2) && subcmd == 5) {
         console.log("reset simulation hub id", this.hubId);
-        if(this.hubId < 3) {
-          this.motors[0].reset(this.currentCommand.readInt16LE(11 + 6*this.hubId));
-        }
-	else if(this.hubId < 5) {
-          this.motors[0].reset(data.readInt16LE(6*this.hubId - 1));
-	}
-        else if(this.hubId == 5) {
-          this.motors[0].reset(this.currentCommand.readInt16LE(12*this.hubId - 47));
-          this.motors[1].reset(this.currentCommand.readInt16LE(12*this.hubId - 45));
-          this.motors[2].reset(this.currentCommand.readInt16LE(12*this.hubId - 41));
-          this.motors[3].reset(this.currentCommand.readInt16LE(12*this.hubId - 39));
-        }
-        else {
-          this.motors[0].reset(data.readInt16LE(12*this.hubId - 59));
-          this.motors[1].reset(data.readInt16LE(12*this.hubId - 57));
-          this.motors[2].reset(data.readInt16LE(12*this.hubId - 53));
-          this.motors[3].reset(data.readInt16LE(12*this.hubId - 51));
-        }
+        this.motors[0].reset(data.readInt16LE(6*this.hubId));
+      }
+      else if((this.hubId == 3 || this.hubId == 4) && subcmd == 6) {
+        console.log("reset simulation hub id", this.hubId);
+        this.motors[0].reset(data.readInt16LE(6*this.hubId - 12));
+      }
+      else if((this.hubId == 5 && subcmd == 5) || (this.hubId == 6 && subcmd == 6)){
+        console.log("reset simulation hub id", this.hubId);
+        this.motors[0].reset(data.readInt16LE(2));
+        this.motors[1].reset(data.readInt16LE(4));
+        this.motors[2].reset(data.readInt16LE(8));
+        this.motors[3].reset(data.readInt16LE(10));
       }
     }
     else if(command == 1) { //SPEED
       if(this.hubId < 5) {
-        this.motors[0].setSpeed(data.readInt16LE(10 + 6*this.hubId));
+        this.motors[0].setSpeed(data.readInt16LE(6*this.hubId - 1));
       }
       else {
-        this.motors[0].setSpeed(data.readInt16LE(12*this.hubId - 48));
-        this.motors[1].setSpeed(data.readInt16LE(12*this.hubId - 46));
-        this.motors[2].setSpeed(data.readInt16LE(12*this.hubId - 42));
-        this.motors[3].setSpeed(data.readInt16LE(12*this.hubId - 40));
+        this.motors[0].setSpeed(data.readInt16LE(12*this.hubId - 59));
+        this.motors[1].setSpeed(data.readInt16LE(12*this.hubId - 57));
+        this.motors[2].setSpeed(data.readInt16LE(12*this.hubId - 53));
+        this.motors[3].setSpeed(data.readInt16LE(12*this.hubId - 51));
       }
     }
     else if(command == 2) { //ANGLE
       if(this.hubId < 5) {
-        this.motors[0].setDestRotation(data.readInt16LE(10 + 6*this.hubId));
+        this.motors[0].setDestRotation(data.readInt16LE(6*this.hubId - 1));
       }
       else {
-        this.motors[0].setDestRotation(data.readInt16LE(12*this.hubId - 48));
-        this.motors[1].setDestRotation(data.readInt16LE(12*this.hubId - 46));
-        this.motors[2].setDestRotation(data.readInt16LE(12*this.hubId - 42));
-        this.motors[3].setDestRotation(data.readInt16LE(12*this.hubId - 40));
+        this.motors[0].setDestRotation(data.readInt16LE(12*this.hubId - 59));
+        this.motors[1].setDestRotation(data.readInt16LE(12*this.hubId - 57));
+        this.motors[2].setDestRotation(data.readInt16LE(12*this.hubId - 53));
+        this.motors[3].setDestRotation(data.readInt16LE(12*this.hubId - 51));
       }
     }
-    let checksum = 0;
-    for(let i=0; i<25; i++) checksum ^= data.readUInt8(11 + i);
-    this.currentChecksum = checksum;
-    this.currentCommand = data;
   }
 }
 

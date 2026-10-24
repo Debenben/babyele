@@ -33,12 +33,14 @@ class Command {
   promise: Promise
   callback: (number) => Promise<number>
   checksum: number
+  cmd: number
   constructor(data: Buffer) {
     this.data = data;
-    this.checksum = 0;
-    for(let i=1; i<26; i++) {
-      this.checksum ^= data[i];
-    }
+    this.cmd = data[0] == 0xd9 ? CMD_SUBCMD : data[0] >> 5
+    this.checksum = this.cmd;
+    let i = 1;
+    if(this.cmd > 0) i = 2;
+    for(; i<26; i++) this.checksum ^= data[i];
     this.promise = new Promise<number>((resolve) => {
       this.callback = (exitStatus: number) => resolve(exitStatus);
     });
@@ -85,10 +87,10 @@ export class PybricksCommander implements CommanderAbstraction {
     const topA = [[NaN,NaN,NaN],[NaN,NaN,NaN],[NaN,NaN,NaN],[NaN,NaN,NaN]] as Vec43
     const bottomA = [[NaN,NaN,NaN],[NaN,NaN,NaN],[NaN,NaN,NaN],[NaN,NaN,NaN]] as Vec43
     if(id < 5) {
-      topA[id - 1] = [-data.readInt16LE(22), data.readInt16LE(26), -data.readInt16LE(24)];
+      topA[id - 1] = [-data.readInt16LE(22), data.readInt16LE(26), -data.readInt16LE(24)]; // [-x, z, -y]
       motorAngles[id - 1][2] = 10*data.readInt16LE(28);
       motorSpeeds[id - 1][2] = data.readInt16LE(30);
-      bottomA[id - 1] = [data.readInt16LE(34), data.readInt16LE(32), data.readInt16LE(36)];
+      bottomA[id - 1] = [data.readInt16LE(34), data.readInt16LE(32), data.readInt16LE(36)]; // [y, x, z]
       this.dog.notifyLegAcceleration(topA, bottomA);
     }
     else {
@@ -104,7 +106,7 @@ export class PybricksCommander implements CommanderAbstraction {
     this.dog.notifyMotorAngles(motorAngles);
     this.dog.notifyMotorSpeeds(motorSpeeds);
     if(this.currentCommand && this.currentChecksums.every(e => e == this.currentCommand.checksum)) {
-      if(this.currentCommand.data[1] != 2 || this.dog.motorAngles.every((e,i) => e.every((f,j) => Math.abs(f - 10*this.currentCommand.data.readInt16LE(2 + 6*i + 2*j)) < 200.0))) {
+      if(this.currentCommand.cmd != CMD_ANGLE || this.dog.motorAngles.every((e,i) => e.every((f,j) => Math.abs(f - 10*this.currentCommand.data.readInt16LE(2 + 6*i + 2*j)) < 200.0))) {
         // not requestMotorAngles command or motorAngles reached destination
         this.currentCommand.callback(0x22);
         this.currentCommand = null;
@@ -236,8 +238,13 @@ export class PybricksCommander implements CommanderAbstraction {
   sendCommand(command: number, data: Vec43 | Buffer) {
     if(this.currentCommand) this.currentCommand.callback(0x24);
     const msg = Buffer.alloc(26, 0);
-    msg.writeUInt8((6 << 5) | (25 & 0x1F), 0); // type: byte=6, length: 25
-    msg.writeUInt8(command, 1);
+    if(command == CMD_SUBCMD) {
+      msg.writeUInt8((6 << 5) | (25 & 0x1F), 0); // type: byte=6, length: 25
+    }
+    else {
+      msg.writeUInt8(command << 5, 0); // CMD_SPEED == True, CMD_ANGLE == False
+      msg.writeUInt8((6 << 5) | (24 & 0x1F), 1); // type: byte=6, length: 24
+    }
     if(Buffer.isBuffer(data)) {
       data.copy(msg, 2, 0, 24);
     }

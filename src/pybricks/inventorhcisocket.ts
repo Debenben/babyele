@@ -52,8 +52,12 @@ export class InventorHciSocket extends EventEmitter implements SocketAbstraction
     if(data.length < 35) return;
     if(data.readUInt8(15) != 0xff) return; // manufacturer data
     if(data.readUInt16LE(16) != 0x0397) return; // lego
-    const len = data.readUInt8(19) & 0x1F;
- 
+
+    let len = 0;
+    const cmdByte = data.readUInt8(19);
+    if(cmdByte == 1 << 5 || cmdByte == 2 << 5) len = 1 + data.readUInt8(20) & 0x1F;
+    else len = cmdByte & 0x1F;
+
     const cmd = Buffer.allocUnsafe(6 + len + 5).fill(0);
     cmd.writeUInt8(HCI_COMMAND_PKT, 0);
     cmd.writeUInt16LE(LE_SET_ADVERTISING_DATA_CMD, 1); // command

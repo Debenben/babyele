@@ -22,7 +22,7 @@ _SUBCMD_RESET_I = const(5)
 _SUBCMD_RESET_II = const(6)
 _SUBCMD_DIST_CALIB = const(7)
 
-_CMD_SHUTDOWN_PACK = [pack('<3B11h',_CMD_SUBCMD, _SUBCMD_SHUTDOWN, _HUBID, 0,0,0,0,0,0,0,0,0,0,0)]
+_CMD_SHUTDOWN_PACK = pack('<3B11h',_CMD_SUBCMD, _SUBCMD_SHUTDOWN, _HUBID, 0,0,0,0,0,0,0,0,0,0,0)
 
 _BUTTON_IDLE = const(0)
 _BUTTON_ACTIVE = const(1)
@@ -354,6 +354,62 @@ def getEvolvedMotorAngles():
     return _angles
 
 
+def getDogAcceleration():
+    _data = hubSensorData[5]
+    if _data is not None:
+        x, y, z = unpack_from('<hhh', _data, 2)
+        return [-x, z, -y]
+
+
+def getTopAccelerations():
+    _accelerations = [None, None, None, None]
+    _hub_data = hubSensorData
+    for i in range(4):
+        _data = _hub_data[i + 1]
+        if _data is not None:
+            x, y, z = unpack_from('<hhh', _data, 2)
+            _accelerations[i] = [-x, z, -y]
+    return _accelerations
+
+
+def getBottomAccelerations():
+    _accelerations = [None, None, None, None]
+    _hub_data = hubSensorData
+    for i in range(4):
+        _data = _hub_data[i + 1]
+        x, y, z = unpack_from('<hhh', _data, 12)
+        _accelerations[i] = [y, x, z]
+    return _accelerations
+
+
+def legAnglesFromAccelerations(dogAcceleration, topAcceleration, bottomAcceleration):
+    if dogAcceleration is None or None in topAcceleration or None in bottomAcceleration:
+        return None
+    legAngles = []
+    x = dogAcceleration[0]
+    y = dogAcceleration[1]
+    z = dogAcceleration[2]
+    ref = [[-y, z, -x], [-y, -z, x], [-y, z, -x], [-y, -z, x]]
+    sign = [-1, 1, -1, 1] # direction of default hub tilt angle
+    sHub = sin(_LEG_TOP_HUB_ANGLE)
+    cHub = cos(_LEG_TOP_HUB_ANGLE)
+    for i in range(4):
+        r = ref[i]
+        t = vec3_rotate(topAcceleration[i], [[cHub, 0, sign[i]*sHub], [0, 1, 0], [-sign[i]*sHub, 0, cHub]])
+        b = bottomAcceleration[i]
+        # print("ref", r, "top", t, "bottom", b)
+        mountAngle = atan2(t[1], sqrt(t[0]*t[0] + t[2]*t[2])) - atan2(r[1], sqrt(r[0]*r[0] + r[2]*r[2]))
+        topAngle = -atan2(t[2], t[0]) + atan2(r[2], r[0])
+        bottomAngle = -atan2(b[2], b[0]) + atan2(t[2], t[0])
+        legAngles += [mountAngle, topAngle, bottomAngle]
+    for i in range(12):
+        if legAngles[i] > pi:
+            legAngles[i] -= 2*pi
+        elif legAngles[i] < -pi:
+            legAngles[i] += 2*pi
+    return legAngles
+
+
 def legAnglesFromMotorAngles(motorAngles):
     _topFactor = pi/_TOP_MOTOR_RANGE
     _bottomFactor = pi/_BOTTOM_MOTOR_RANGE
@@ -567,13 +623,13 @@ def moveLegPositions(moveSpeed):
     maxSpeed = 1000/maxSpeed
     for i in range(12):
         motorSpeeds[i] = floor(motorSpeeds[i]*maxSpeed)
-    return sendCommand([pack('<B12h',_CMD_SPEED, *motorSpeeds)])
+    return sendCommand(pack('<B12h',_CMD_SPEED, *motorSpeeds))
 
 
 def getSpeedCmd(speed, counter):
     buffer = bytearray(pack('<B12h',_CMD_SPEED, 0,0,0, 0,0,0, 0,0,0, 0,0,0))
     pack_into('<h', buffer, 1 + 2*counter, speed)
-    return [buffer]
+    return buffer
 
 
 def getStatus():
@@ -593,21 +649,21 @@ def getStatus():
 
 def executeCommand(data):
     global hubTimestamps, hubSensorData, hubChecksums
+    hubTimestamps[0] = time.time()
+    hubSensorData[0] = data
+    cmd = data[0]
+    subcmd = data[1]
     checksum = 0
     try:
-        cmd = data[0][0]
-        subcmd = data[0][1]
         for i in range(25):
-            checksum ^= data[0][i]
+            checksum ^= data[i]
     except:
         #print("failed to unpack", data)
         return
-    hubTimestamps[0] = time.time()
-    hubSensorData[0] = data
     hubChecksums[0] = checksum
     if cmd == _CMD_SUBCMD:
         if subcmd == _SUBCMD_SHUTDOWN:
-            if data[0][2] == _HUBID:
+            if data[2] == _HUBID:
                 hub.speaker.beep(1000, 20)
                 wait(100)
                 hub.speaker.beep(1000, 20)
@@ -618,7 +674,7 @@ def executeCommand(data):
                 wait(100)
                 hub.system.shutdown()
         elif subcmd == _SUBCMD_STORE_I or subcmd == _SUBCMD_STORE_II:
-            slot, cmdName, cmd, vals = unpack_from('<B5sB12s', data[0], 2)
+            slot, cmdName, cmd, vals = unpack_from('<B5sB12s', data, 2)
             if subcmd == _SUBCMD_STORE_I:
                 commandStorage[slot] = pack('<5sB12s', cmdName, cmd, vals)
             else:
@@ -650,7 +706,7 @@ def getSensorData():
                         commandCounter += 1
                         if commandCounter >= 2**16:
                             commandCounter = 0
-                        command = [pack('<3B11h',_CMD_SUBCMD, _SUBCMD_WAIT,0,0,commandCounter, 0,0,0, 0,0,0, 0,0,0)]
+                        command = pack('<3B11h',_CMD_SUBCMD, _SUBCMD_WAIT,0,0,commandCounter, 0,0,0, 0,0,0, 0,0,0)
                         sendCommand(command)
 
 
@@ -668,7 +724,10 @@ def getCommand():
         else:
             receive = radio.observe(0)
             if receive:
-                executeCommand(receive)
+                if len(receive) == 1:
+                    executeCommand(receive[0])
+                elif len(receive) == 2:
+                    executeCommand(bytearray(_CMD_SPEED if receive[0] else _CMD_ANGLE) + receive[1])
     elif buttonMode == _BUTTON_ACTIVE:
         if pressed:
             loopCounter = 0
@@ -795,13 +854,17 @@ def getCommand():
                     return sendCommand(getSpeedCmd(0, 0))
             elif(selection == _SELECT_RETURN):
                 if(pressed == {Button.BLUETOOTH}):
+                    legAngles = legAnglesFromAccelerations(getDogAcceleration(), getTopAccelerations(), getBottomAccelerations())
+                    if legAngles is None:
+                        return
+                    motorAngles = motorAnglesFromLegAngles(legAngles)
+                    for i in range(12):
+                        motorAngles[i] = round(0.1*motorAngles[i])
                     selectedSpeed = 1000
-                    #sendCommand([pack('<3B5sB8h',_CMD_SUBCMD, _SUBCMD_STORE_I, 120, 'hello', _CMD_ANGLE, 1,2,3,4,5,6, 0,0)])
-                    sendCommand([pack('<2B6hB5h',_CMD_SUBCMD, _SUBCMD_RESET_I, 0,0,0, 0,0,0, 0,0,0,0,0,0)])
+                    sendCommand(pack('<2B6hB5h',_CMD_SUBCMD, _SUBCMD_RESET_I, *motorAngles[0:6], 0,0,0,0,0,0))
                     hub.speaker.beep(500, 100)
                     wait(300)
-                    #sendCommand([pack('<3B5sB8h',_CMD_SUBCMD, _SUBCMD_STORE_II, 120, 'hello', _CMD_ANGLE, 7,8,9, 10,11,12, 0,0)])
-                    sendCommand([pack('<2B6hB5h',_CMD_SUBCMD, _SUBCMD_RESET_II, 0,0,0, 0,0,0, 0,0,0,0,0,0)])
+                    sendCommand(pack('<2B6hB5h',_CMD_SUBCMD, _SUBCMD_RESET_II, *motorAngles[6:12], 0,0,0,0,0,0))
                     hub.speaker.beep(500, 100)
                     buttonMode = _BUTTON_ACTIVE
                 else:
@@ -847,11 +910,17 @@ def setLedColor():
 
 
 def sendCommand(command):
-    radio.broadcast(command)
+    cmd = command[0]
+    if cmd == _CMD_SUBCMD:
+        radio.broadcast([command])
+    elif cmd == _CMD_SPEED:
+        radio.broadcast([True, command[1:]])
+    elif cmd == _CMD_ANGLE:
+        radio.broadcast([False, command[1:]])
     executeCommand(command)
 
 
-command = [pack('<3B11h',_CMD_SUBCMD, _SUBCMD_WAIT,0,0,commandCounter, 0,0,0, 0,0,0, 0,0,0)]
+command = pack('<3B11h',_CMD_SUBCMD, _SUBCMD_WAIT,0,0,commandCounter, 0,0,0, 0,0,0, 0,0,0)
 sendCommand(command)
 while(True):
     getCommand()

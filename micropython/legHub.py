@@ -26,7 +26,7 @@ _SUBCMD_RESET_I = const(5)
 _SUBCMD_RESET_II = const(6)
 _SUBCMD_DIST_CALIB = const(7)
 
-_CMD_SHUTDOWN_PACK = [pack('<3B11h',_CMD_SUBCMD, _SUBCMD_SHUTDOWN, _HUBID, 0,0,0,0,0,0,0,0,0,0,0)]
+_CMD_SHUTDOWN_PACK = pack('<3B11h',_CMD_SUBCMD, _SUBCMD_SHUTDOWN, _HUBID, 0,0,0,0,0,0,0,0,0,0,0)
 
 _BUTTON_IDLE = const(0)
 _BUTTON_ACTIVE = const(1)
@@ -36,7 +36,7 @@ _BUTTON_INACTIVE = const(3)
 
 loopCounter = 0
 buttonMode = _BUTTON_INACTIVE
-currentCommand = 0
+currentCommand = None
 currentChecksum = 0
 commandTimestamp = -100000
 motor = None
@@ -49,6 +49,7 @@ tiltA = [0, 0, 0]
 distance = 0
 status = 0
 commandStorage = [pack('<5sB12h','empty', _CMD_SUBCMD, 0,0,0, 0,0,0, 0,0,0, 0,0,0)]*255
+executionQueue = []
 
 hub = TechnicHub()
 hub.system.set_stop_button(None)
@@ -105,7 +106,7 @@ class FusionDistanceSensor(PUPDevice):
 def getSpeedCmd(speed):
     buffer = bytearray(pack('<B12h',_CMD_SPEED, 0,0,0, 0,0,0, 0,0,0, 0,0,0))
     pack_into('<h', buffer, 5 + 6*(_HUBID - 1), speed)
-    return [buffer]
+    return buffer
 
 
 def getMotor(port):
@@ -161,70 +162,56 @@ def getStatus():
 
 
 def updateCurrentCommand(data):
-    global currentCommand, currentChecksum, commandTimestamp
+    global currentCommand, currentChecksum, commandTimestamp, executionQueue
+    commandTimestamp = time.time()
+    currentCommand = data
     checksum = 0
     try:
         for i in range(25):
-            checksum ^= data[0][i]
+            checksum ^= data[i]
     except:
         #print("failed to calculate checksum")
         return
-    commandTimestamp = time.time()
-    currentCommand = data
     currentChecksum = checksum
+    executionQueue = []
 
 
 def executeCommand(data):
-    global motor, commandStorage
+    # print("execute", data)
+    global motor, commandStorage, executionQueue
     try:
-        command = data[0][0]
+        command = data[0]
         if command == _CMD_SUBCMD:
-            subcmd = data[0][1]
+            subcmd = data[1]
             if subcmd == _SUBCMD_WAIT:
                 pass
             elif subcmd == _SUBCMD_SHUTDOWN:
-                if data[0][2] == _HUBID or data[0][2] == 0:
-                    updateCurrentCommand(data)
+                if data[2] == _HUBID or data[2] == 0:
                     hub.system.shutdown()
             elif subcmd == _SUBCMD_STORE_I or subcmd == _SUBCMD_STORE_II:
-                slot, cmdName, cmd, vals = unpack_from('<B5sB12s', data[0], 2)
+                slot, cmdName, cmd, vals = unpack_from('<B5sB12s', data, 2)
                 if subcmd == _SUBCMD_STORE_I:
                     commandStorage[slot] = pack('<5sB12s', cmdName, cmd, vals)
                 else:
                     commandStorage[slot] = pack_into('<12s', vals, 13)
             elif subcmd == _SUBCMD_EXECUTE:
-                pass
-            elif subcmd == _SUBCMD_RESET_I:
-                pass
-            elif subcmd == _SUBCMD_RESET_II:
-                if currentCommand[0][0] != _CMD_SUBCMD or currentCommand[0][1] != _SUBCMD_RESET_I:
-                    #print("incorrect reset command sequence")
-                    return
-                bottom = 0
-                if _HUBID < 3:
-                    bottom = unpack_from('<h', currentCommand[0], 6*_HUBID)
-                else:
-                    bottom = unpack_from('<h', data[0], 6*(_HUBID - 2))
+                executionQueue.insert(unpack_from('<24B', data, 2), 0)
+            elif (_HUBID < 3 and subcmd == _SUBCMD_RESET_I) or (_HUBID > 2 and subcmd == _SUBCMD_RESET_II):
+                [bottom] = unpack_from('<h', data, 6*(((_HUBID + 1) % 2) + 1))
                 try:
                     motor.reset_angle(bottom*10)
                 except:
                     getMotor(_MOTORPORT)
             elif subcmd == _SUBCMD_DIST_CALIB:
-                hubId = data[0][2]
+                hubId = data[2]
                 if hubId == 0 or hubId == _HUBID:
-                    slope, offset, factor, power = unpack_from('<ffff', data[0], 2)
+                    slope, offset, factor, power = unpack_from('<ffff', data, 2)
                     try:
                         distanceSensor.param = [slope, offset, factor, power]
                     except:
                         getDistanceSensor(_DISTANCEPORT)
-            else:
-                pass
-                #print("recieved data after cmd", currentCommand[0])
-            updateCurrentCommand(data)
-            return
         else:
-            mount, top, bottom = unpack_from('<hhh', data[0], 1 + 6*(_HUBID - 1))
-            updateCurrentCommand(data)
+            [bottom] = unpack_from('<h', data, 5 + 6*(_HUBID - 1))
             if command == _CMD_SPEED:
                 try:
                     if bottom == 0:
@@ -238,9 +225,6 @@ def executeCommand(data):
                     motor.track_target(bottom*10)
                 except:
                     getMotor(_MOTORPORT)
-            else:
-                #print("unknown command", command)
-                return
     except:
         #print("failed to unpack", data)
         return
@@ -279,7 +263,7 @@ def getSensorValues():
 
 
 def getCommand():
-    global buttonMode, loopCounter
+    global buttonMode, loopCounter, executionQueue
     #print("button mode is", buttonMode)
     if buttonMode == _BUTTON_IDLE:
         if hub.button.pressed():
@@ -288,7 +272,29 @@ def getCommand():
         else:
             receive = radio.observe(0)
             if receive:
-                executeCommand(receive)
+                command = None
+                if len(receive) == 1:
+                    command = receive[0]
+                elif len(receive) == 2:
+                    command = (b'\x01' if receive[0] else b'\x02') + receive[1]
+                else:
+                    #print("received wrong command", receive)
+                    return
+                if command != currentCommand:
+                    updateCurrentCommand(command)
+                    executeCommand(command)
+            if len(executionQueue):
+                slotId = executionQueue[0]
+                command = commandStorage[slotId]
+                executeCommand(command)
+                if command[0] is not _CMD_ANGLE:
+                    executionQueue.pop(0)
+                else:
+                    [targetAngle] = unpack_from('<h', command, 5 + 6*(_HUBID - 1))
+                    diff = 10*targetAngle - angle
+                    tol = motor.control.target_tolerances()[1]
+                    if diff*diff < tol*tol:
+                        executionQueue.pop(0)
     elif buttonMode == _BUTTON_ACTIVE:
         if hub.button.pressed():
             loopCounter = 0
