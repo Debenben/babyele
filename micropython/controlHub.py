@@ -30,7 +30,8 @@ _BUTTON_SELECT = const(2)
 _BUTTON_INACTIVE = const(3)
 
 _SELECT_RETURN = const(7)
-_SELECT_SHUTDOWN = const(8)
+_SELECT_TARGET = const(8)
+_SELECT_SHUTDOWN = const(9)
 
 _LEG_LENGTH_TOP = const(193.5)
 _LEG_LENGTH_BOTTOM = const(244.0)
@@ -64,8 +65,8 @@ Matrix(
 ),
 Matrix(
     [
+        [100,   0,   0,   0,   0],
         [100,  50,   0,   0,   0],
-        [ 80,  50,   0,   0,   0],
         [  0,   0,   0,   0,   0],
         [  0,   0,   0,   0,   0],
         [  0,   0,   0,   0,   0],
@@ -73,8 +74,8 @@ Matrix(
 ),
 Matrix(
     [
+        [  0,   0,   0,  00, 100],
         [  0,   0,   0,  50, 100],
-        [  0,   0,   0,  50,  80],
         [  0,   0,   0,   0,   0],
         [  0,   0,   0,   0,   0],
         [  0,   0,   0,   0,   0],
@@ -85,8 +86,8 @@ Matrix(
         [  0,   0,   0,   0,   0],
         [  0,   0,   0,   0,   0],
         [  0,   0,   0,   0,   0],
-        [ 80,  50,   0,   0,   0],
         [100,  50,   0,   0,   0],
+        [100,   0,   0,   0,   0],
     ]
 ),
 Matrix(
@@ -94,13 +95,13 @@ Matrix(
         [  0,   0,   0,   0,   0],
         [  0,   0,   0,   0,   0],
         [  0,   0,   0,   0,   0],
-        [  0,   0,   0,  50,  80],
         [  0,   0,   0,  50, 100],
+        [  0,   0,   0,   0, 100],
     ]
 ),
 Matrix(
     [
-        [  0,  30,   0,  30,   0],
+        [  0,  20,  50,  20,   0],
         [  0,  50, 100,  50,   0],
         [  0,   0,   0,   0,   0],
         [  0,   0,   0,   0,   0],
@@ -113,7 +114,7 @@ Matrix(
         [  0,   0,   0,   0,   0],
         [  0,   0,   0,   0,   0],
         [  0,  50, 100,  50,   0],
-        [  0,  30,   0,  30,   0],
+        [  0,  20,  50,  20,   0],
     ]
 ),
 Matrix(
@@ -122,6 +123,15 @@ Matrix(
         [ 60, 100, 100, 100,  60],
         [ 80, 100, 100, 100,  80],
         [ 60, 100, 100, 100,  60],
+        [  0,  60,  80,  60,   0],
+    ]
+),
+Matrix(
+    [
+        [  0,  60,  80,  60,   0],
+        [ 60,  30, 100,  30,  60],
+        [ 80, 100,   0, 100,  80],
+        [ 60,  30, 100,  30,  60],
         [  0,  60,  80,  60,   0],
     ]
 ),
@@ -138,14 +148,21 @@ Matrix(
 loopCounter = 0
 commandCounter = 0
 buttonMode = _BUTTON_INACTIVE
+transmittedCommand = None
+transmittedChecksum = 0
 selection = _SELECT_RETURN
 selectedSpeed = 0
+selectedSlot = 0
+selectedName = None
 startMovePositions = None
 bendForward = [False, True, False, True]
 hubSensorData = [None, None, None, None, None, None, None]
 hubTimestamps = [-100000, -100000, -100000, -100000, -100000, -100000, -100000]
 hubChecksums = [0, 0, 0, 0, 0, 0, 0]
-commandStorage = [pack('<5sB12h','empty', _CMD_SUBCMD ,0,0,0, 0,0,0, 0,0,0, 0,0,0)]*255
+status = 0
+#commandStorage = [pack('<5sB12h','EMPTY', _CMD_SUBCMD, 0,0,0, 0,0,0, 0,0,0, 0,0,0)]*255
+from commandStorageFile import commandStorage
+executionQueue = []
 
 hub = InventorHub()
 hub.system.set_stop_button(None)
@@ -377,8 +394,9 @@ def getBottomAccelerations():
     _hub_data = hubSensorData
     for i in range(4):
         _data = _hub_data[i + 1]
-        x, y, z = unpack_from('<hhh', _data, 12)
-        _accelerations[i] = [y, x, z]
+        if _data is not None:
+            x, y, z = unpack_from('<hhh', _data, 12)
+            _accelerations[i] = [y, x, z]
     return _accelerations
 
 
@@ -619,11 +637,11 @@ def moveLegPositions(moveSpeed):
             motorSpeeds[i] = targetMotorAngles[i] - motorAnglesEvolved[i]
     maxSpeed = abs(max(motorSpeeds, key=abs))
     if maxSpeed < 0.1:
-        return sendCommand(getSpeedCmd(0, 0))
+        return executeCommand(getSpeedCmd(0, 0))
     maxSpeed = 1000/maxSpeed
     for i in range(12):
         motorSpeeds[i] = floor(motorSpeeds[i]*maxSpeed)
-    return sendCommand(pack('<B12h',_CMD_SPEED, *motorSpeeds))
+    return executeCommand(pack('<B12h',_CMD_SPEED, *motorSpeeds))
 
 
 def getSpeedCmd(speed, counter):
@@ -633,6 +651,7 @@ def getSpeedCmd(speed, counter):
 
 
 def getStatus():
+    global status
     status = 0
     if(hub.battery.voltage() > 7000):
         status += 1
@@ -644,25 +663,33 @@ def getStatus():
             break
     if(buttonMode):
         status += 64
-    return status
 
 
-def executeCommand(data):
-    global hubTimestamps, hubSensorData, hubChecksums
+def updateCurrentCommand(data):
+    global hubSensorData, hubChecksums, hubTimestamps, executionQueue
     hubTimestamps[0] = time.time()
     hubSensorData[0] = data
-    cmd = data[0]
-    subcmd = data[1]
     checksum = 0
     try:
         for i in range(25):
             checksum ^= data[i]
     except:
-        #print("failed to unpack", data)
+        #print("failed to calculate checksum")
         return
     hubChecksums[0] = checksum
-    if cmd == _CMD_SUBCMD:
-        if subcmd == _SUBCMD_SHUTDOWN:
+    executionQueue = []
+
+
+def executeCommand(data):
+    global commandStorage, executionQueue
+    # print("execute", data, executionQueue)
+    command = data[0]
+    if command == _CMD_SUBCMD:
+        subcmd = data[1]
+        if subcmd == _SUBCMD_WAIT:
+            sendCommand(data)
+        elif subcmd == _SUBCMD_SHUTDOWN:
+            sendCommand(data)
             if data[2] == _HUBID:
                 hub.speaker.beep(1000, 20)
                 wait(100)
@@ -676,15 +703,28 @@ def executeCommand(data):
         elif subcmd == _SUBCMD_STORE_I or subcmd == _SUBCMD_STORE_II:
             slot, cmdName, cmd, vals = unpack_from('<B5sB12s', data, 2)
             if subcmd == _SUBCMD_STORE_I:
-                commandStorage[slot] = pack('<5sB12s', cmdName, cmd, vals)
+                commandStorage[slot] = pack_into('<5sB12s', 0, cmdName, cmd, vals)
             else:
-                commandStorage[slot] = pack_into('<12s', vals, 13)
+                commandStorage[slot] = pack_into('<12s', 13, vals)
+            popQueueIfEqual(data)
+        elif subcmd == _SUBCMD_EXECUTE:
+            popQueueIfEqual(data)
+            commands = list(unpack_from('<23B', data, 2))
+            executionQueue = commands + executionQueue
+        else:
+            sendCommand(data)
+    else:
+        sendCommand(data)
 
 
 def getSensorData():
     global hubSensorData, hubTimestamps, hubChecksums, commandCounter
     for i in range(1, 7):
-        receive = radio.observe(i)
+        receive = None
+        try:
+            receive = radio.observe(i)
+        except:
+            pass
         if receive:
             data = receive[0]
             if data == hubSensorData[i]:
@@ -693,41 +733,73 @@ def getSensorData():
                 hubSensorData[i] = data
                 hubTimestamps[i] = time.time()
             try:
-                status = receive[0][0]
                 hubChecksums[i] = receive[0][1]
             except:
                 #print("failed to unpack", receive)
-                status = 0
+                pass
             #print("receive", i, hubSensorData[i], status)
-            if hubChecksums[i] == hubChecksums[0]:
-                if (i <= 4 and (status & 0b00110011 == 0b00100011)) or (i > 4 and (status & 0b00111111 == 0b00111111)):
-                    if all(hubChecksums[i] == hubChecksums[0] for i in range(6)):
-                        #print("all checksums", hubChecksums[i])
-                        commandCounter += 1
-                        if commandCounter >= 2**16:
-                            commandCounter = 0
-                        command = pack('<3B11h',_CMD_SUBCMD, _SUBCMD_WAIT,0,0,commandCounter, 0,0,0, 0,0,0, 0,0,0)
-                        sendCommand(command)
+    if not transmittedCommand:
+        return
+    for i in range(1, 7):
+        if hubChecksums[i] and hubChecksums[i] != transmittedChecksum:
+            return
+    if transmittedCommand[0] == _CMD_ANGLE:
+        motorAngles = getEvolvedMotorAngles()
+        targetAngles = unpack_from('<B12h', transmittedCommand)[1:]
+        #print("motorA", motorAngles, "targetA", targetAngles)
+        if not motorAngles:
+            return
+        for i in range(12):
+            diff = 0.1*motorAngles[i] - targetAngles[i]
+            if diff*diff > 200:
+                return
+    #print("all checksums", hubChecksums[i])
+    commandCounter += 1
+    if commandCounter >= 2**16:
+        commandCounter = 0
+    popQueueIfEqual(transmittedCommand)
+    if len(executionQueue) == 0:
+        sendCommand(pack('<3B11h',_CMD_SUBCMD, _SUBCMD_WAIT,0,0,commandCounter, 0,0,0, 0,0,0, 0,0,0))
 
+
+def popQueueIfEqual(data):
+    global executionQueue
+    if len(executionQueue):
+        slotId = executionQueue[0]
+        command = commandStorage[slotId][5:]
+        if command == data:
+            executionQueue.pop(0)
 
 
 def getCommand():
-    global buttonMode, selection, loopCounter, selectedSpeed, startMovePositions
+    global buttonMode, selection, loopCounter, selectedSpeed, startMovePositions, selectedSlot, selectedName, executionQueue
     pressed = hub.buttons.pressed()
     #print("button mode is", buttonMode, selection)
     if buttonMode == _BUTTON_IDLE:
         if pressed == {Button.CENTER}:
-            sendCommand(getSpeedCmd(0, 0))
+            executeCommand(getSpeedCmd(0, 0))
+            executionQueue = []
             hub.speaker.beep(1000, 20)
             buttonMode = _BUTTON_ACTIVE
             selection = _SELECT_RETURN
         else:
             receive = radio.observe(0)
             if receive:
+                command = None
                 if len(receive) == 1:
-                    executeCommand(receive[0])
+                    command = receive[0]
                 elif len(receive) == 2:
-                    executeCommand(bytearray(_CMD_SPEED if receive[0] else _CMD_ANGLE) + receive[1])
+                    command = (b'\x01' if receive[0] else b'\x02') + receive[1]
+                else:
+                    #print("received wrong command", receive)
+                    return
+                if command != hubSensorValues[0]:
+                    updateCurrentCommand(command)
+                    executeCommand(command)
+            if len(executionQueue):
+                slotId = executionQueue[0]
+                command = commandStorage[slotId][5:]
+                executeCommand(command)
     elif buttonMode == _BUTTON_ACTIVE:
         if pressed:
             loopCounter = 0
@@ -743,16 +815,18 @@ def getCommand():
             startMovePositions = None
         if pressed == {Button.CENTER}:
             if selection == _SELECT_SHUTDOWN:
-                sendCommand(_CMD_SHUTDOWN_PACK)
+                executeCommand(_CMD_SHUTDOWN_PACK)
+            elif selection == _SELECT_TARGET:
+                executionQueue = [selectedSlot]
             buttonMode = _BUTTON_INACTIVE
         elif pressed == {Button.LEFT}:
             if(selection > 0):
                 selection -= 1
             else:
-                selection = 8
+                selection = 9
             buttonMode = _BUTTON_ACTIVE
         elif pressed == {Button.RIGHT}:
-            if(selection < 8):
+            if(selection < 9):
                 selection += 1
             else:
                 selection = 0
@@ -781,7 +855,7 @@ def getCommand():
                     return flipBendDirection([0, 1, 2, 3])
                 else:
                     selectedSpeed = 0
-                    return sendCommand(getSpeedCmd(0, 0))
+                    return executeCommand(getSpeedCmd(0, 0))
             elif(selection < 5):
                 if pressed == {Button.BLUETOOTH, Button.LEFT} or pressed == {Button.BLUETOOTH, Button.RIGHT} or pressed == {Button.BLUETOOTH}:
                     selectedSpeed = 1000
@@ -805,14 +879,14 @@ def getCommand():
                 elif(roll < -10):
                     motor = 1 + selection % 2
                     selectedSpeed = getBoundSpeed(pitch*30)
-                    return sendCommand(getSpeedCmd(selectedSpeed, motor + 3*(selection - 1)))
+                    return executeCommand(getSpeedCmd(selectedSpeed, motor + 3*(selection - 1)))
                 elif(roll > 10):
                     motor = 1 + (selection + 1) % 2
                     selectedSpeed = getBoundSpeed(pitch*30)
-                    return sendCommand(getSpeedCmd(selectedSpeed, motor + 3*(selection - 1)))
+                    return executeCommand(getSpeedCmd(selectedSpeed, motor + 3*(selection - 1)))
                 else:
                     selectedSpeed = 0
-                    return sendCommand(getSpeedCmd(0, 0))
+                    return executeCommand(getSpeedCmd(0, 0))
             elif(selection < 7):
                 if pressed == {Button.BLUETOOTH, Button.LEFT} or pressed == {Button.BLUETOOTH, Button.RIGHT} or pressed == {Button.BLUETOOTH}:
                     selectedSpeed = 1000
@@ -833,6 +907,8 @@ def getCommand():
                     motorAngles = getEvolvedMotorAngles()
                     pos = legPositionsFromMotorAngles(motorAngles)
                     dogPos = dogPositionFromMotorAngles(motorAngles)
+                    if None in dogPos or None in pos:
+                        return
                     dest = pos.copy()
                     for i in range(4):
                         [dest[3*i], dest[3*i + 1], dest[3*i + 2]] = vec3_rotate([pos[3*i] - dogPos[0], pos[3*i + 1] - dogPos[1], pos[3*i + 2] - dogPos[2]], rotMatrix)
@@ -845,13 +921,13 @@ def getCommand():
                     return flipBendDirection([2*(selection - 5), 2*(selection - 5) + 1])
                 elif(roll < -10):
                     selectedSpeed = getBoundSpeed(pitch*30)
-                    return sendCommand(getSpeedCmd(selectedSpeed, 6*(selection - 5)))
+                    return executeCommand(getSpeedCmd(selectedSpeed, 6*(selection - 5)))
                 elif(roll > 10):
                     selectedSpeed = getBoundSpeed(pitch*30)
-                    return sendCommand(getSpeedCmd(selectedSpeed, 3 + 6*(selection - 5)))
+                    return executeCommand(getSpeedCmd(selectedSpeed, 3 + 6*(selection - 5)))
                 else:
                     selectedSpeed = 0
-                    return sendCommand(getSpeedCmd(0, 0))
+                    return executeCommand(getSpeedCmd(0, 0))
             elif(selection == _SELECT_RETURN):
                 if(pressed == {Button.BLUETOOTH}):
                     legAngles = legAnglesFromAccelerations(getDogAcceleration(), getTopAccelerations(), getBottomAccelerations())
@@ -861,19 +937,89 @@ def getCommand():
                     for i in range(12):
                         motorAngles[i] = round(0.1*motorAngles[i])
                     selectedSpeed = 1000
-                    sendCommand(pack('<2B6hB5h',_CMD_SUBCMD, _SUBCMD_RESET_I, *motorAngles[0:6], 0,0,0,0,0,0))
+                    executeCommand(pack('<2B6hB5h',_CMD_SUBCMD, _SUBCMD_RESET_I, *motorAngles[0:6], 0,0,0,0,0,0))
                     hub.speaker.beep(500, 100)
                     wait(300)
-                    sendCommand(pack('<2B6hB5h',_CMD_SUBCMD, _SUBCMD_RESET_II, *motorAngles[6:12], 0,0,0,0,0,0))
+                    executeCommand(pack('<2B6hB5h',_CMD_SUBCMD, _SUBCMD_RESET_II, *motorAngles[6:12], 0,0,0,0,0,0))
                     hub.speaker.beep(500, 100)
                     buttonMode = _BUTTON_ACTIVE
                 else:
                     selectedSpeed = 0
+            elif(selection == _SELECT_TARGET):
+                if roll*roll > 15*15:
+                    val = max(selectedSpeed, 100*floor((abs(roll) - 7)/8))
+                    if val != selectedSpeed and val < 1700:
+                        selectedSpeed = val
+                        loopCounter = 0
+                        if roll < 0:
+                            selectedSpeed += 1
+                        hub.speaker.beep(300 + 0.2*val, 10)
+                    # print(roll, floor((abs(roll) - 7)/8), selectedSpeed)
+                elif selectedSpeed > 99:
+                    if selectedSpeed % 100:
+                        selectedSlot = (selectedSlot & 0x0f) + int(0x10*0.01*(selectedSpeed - 101))
+                    else:
+                        selectedSlot = (selectedSlot & 0xf0) + int(0.01*selectedSpeed - 1)
+                    selectedSpeed = 0
+                    # print("selected slot", hex(selectedSlot))
+                    hub.speaker.beep(300, 20)
+                elif pitch < -15:
+                    hub.display.text(unpack_from('<5s',commandStorage[selectedSlot])[0])
+                elif pitch > 15:
+                    hub.display.text("{:02X}".format(selectedSlot))
+                elif Button.BLUETOOTH in pressed:
+                    if not selectedName:
+                        selectedName = chr(0x41)
+                    currentChar = ord(selectedName[-1])
+                    hub.display.char(chr(currentChar))
+                    if pressed == {Button.BLUETOOTH, Button.CENTER}:
+                        if len(selectedName) == 5:
+                            motorAngles = getEvolvedMotorAngles()
+                            if None in motorAngles:
+                                hub.speaker.beep(20, 400)
+                                buttonMode = _BUTTON_ACTIVE
+                                return
+                            else:
+                                for i in range(12):
+                                    motorAngles[i] = round(0.1*motorAngles[i])
+                                commandStorage[selectedSlot] = pack('<5sB12h', selectedName, _CMD_ANGLE, *motorAngles)
+                                hub.speaker.beep(600, 20)
+                                hub.speaker.beep(500, 20)
+                                hub.speaker.beep(200, 20)
+                                hub.speaker.beep(20, 20)
+                                buttonMode = _BUTTON_ACTIVE
+                                print(commandStorage)
+                                return
+                        else:
+                            selectedName += chr(0x41)
+                            hub.speaker.beep(300, 20)
+                            wait(200)
+                            return
+                    elif pressed == {Button.BLUETOOTH, Button.RIGHT}:
+                        currentChar += 1
+                        hub.speaker.beep(10, 10)
+                        wait(200)
+                    elif pressed == {Button.BLUETOOTH, Button.LEFT}:
+                        currentChar -= 1
+                        hub.speaker.beep(10, 10)
+                        wait(200)
+
+                    if currentChar > 0x7E:
+                        currentChar = 0x20
+                    elif currentChar < 0x20:
+                        currentChar = 0x7E
+                    selectedName = selectedName[:-1] + chr(currentChar)
+                    # print("name is", selectedName)
+                else:
+                    selectedName = None
+            else:
+                selectedSpeed = 0
+                selectedName = None
+
 
 
 def setLedColor():
     global loopCounter
-    status = getStatus()
     h = 0
     s = 100
     v = 0
@@ -902,14 +1048,15 @@ def setLedColor():
         else:
             h = 300
             v = 0.1*abs(selectedSpeed)
-        matrix = _LEDICONS[selection]
+        if not selectedName:
+            matrix = _LEDICONS[selection]*(0.5 + 2e-6*(500 - loopCounter)**2)
     hub.light.on(Color(h, s, v))
     hub.display.icon(matrix)
     loopCounter = (loopCounter + 1) % 1000
 
 
-
 def sendCommand(command):
+    global transmittedCommand, transmittedChecksum
     cmd = command[0]
     if cmd == _CMD_SUBCMD:
         radio.broadcast([command])
@@ -917,12 +1064,16 @@ def sendCommand(command):
         radio.broadcast([True, command[1:]])
     elif cmd == _CMD_ANGLE:
         radio.broadcast([False, command[1:]])
-    executeCommand(command)
+    transmittedCommand = command
+    checksum = 0
+    for i in range(25):
+        checksum ^= command[i]
+    transmittedChecksum = checksum
 
 
-command = pack('<3B11h',_CMD_SUBCMD, _SUBCMD_WAIT,0,0,commandCounter, 0,0,0, 0,0,0, 0,0,0)
-sendCommand(command)
+sendCommand(pack('<3B11h',_CMD_SUBCMD, _SUBCMD_WAIT,0,0,commandCounter, 0,0,0, 0,0,0, 0,0,0))
 while(True):
-    getCommand()
     getSensorData()
+    getCommand()
+    getStatus()
     setLedColor()

@@ -42,7 +42,8 @@ imuA = [0.0, 0.0, 0.0]
 angles = [0, 0, 0, 0]
 speeds = [0, 0, 0, 0]
 status = 0
-commandStorage = [pack('<5sB12h','empty', _CMD_SUBCMD, 0,0,0, 0,0,0, 0,0,0, 0,0,0)]*255
+#commandStorage = [pack('<5sB12h','EMPTY', _CMD_SUBCMD, 0,0,0, 0,0,0, 0,0,0, 0,0,0)]*255
+from commandStorageFile import commandStorage
 executionQueue = []
 
 hub = TechnicHub()
@@ -99,55 +100,52 @@ def updateCurrentCommand(data):
 
 
 def executeCommand(data):
-    # print("execute", data)
-    global motors, commandStorage, executionQueue
-    try:
-        command = data[0]
-        if command == _CMD_SUBCMD:
-            subcmd = data[1]
-            if subcmd == _SUBCMD_WAIT:
-                pass
-            elif subcmd == _SUBCMD_SHUTDOWN:
-                if data[2] == _HUBID or data[2] == 0:
-                    hub.system.shutdown()
-            elif subcmd == _SUBCMD_STORE_I or subcmd == _SUBCMD_STORE_II:
-                slot, cmdName, cmd, vals = unpack_from('<B5sB12s', data, 2)
-                if subcmd == _SUBCMD_STORE_I:
-                    commandStorage[slot] = pack('<5sB12s', cmdName, cmd, vals)
-                else:
-                    commandStorage[slot] = pack_into('<12s', vals, 13)
-            elif subcmd == _SUBCMD_EXECUTE:
-                executionQueue.insert(unpack_from('<24B', data, 2), 0)
-            elif (_HUBID == 5 and subcmd == _SUBCMD_RESET_I) or (_HUBID == 6 and subcmd == _SUBCMD_RESET_II):
-                mount1, top1, bottom1, mount2, top2, bottom2 = unpack_from('<hhhhhh', data, 2)
-                target = [10*mount1, 10*top1, 10*mount2, 10*top2]
-                for i in range(0, 4):
-                    try:
-                        motors[i].reset_angle(target[i])
-                    except:
-                        getMotor(_MOTORPORTS[i])
-        else:
-            mount1, top1, bottom1, mount2, top2, bottom2 = unpack_from('<hhhhhh', data, 1 + 12*(_HUBID - 5))
-            if command == _CMD_SPEED:
-                target = [2*mount1, top1, 2*mount2, top2]
-                for i in range(0, 4):
-                    try:
-                        if target[i] == 0:
-                            motors[i].brake()
-                        else:
-                            motors[i].run(target[i])
-                    except:
-                        getMotor(_MOTORPORTS[i])
-            elif command == _CMD_ANGLE:
-                target = [10*mount1, 10*top1, 10*mount2, 10*top2]
-                for i in range(0, 4):
-                    try:
-                        motors[i].track_target(target[i])
-                    except:
-                        getMotor(_MOTORPORTS[i])
-    except:
-        #print("failed to unpack", data)
-        return
+    global commandStorage, executionQueue
+    # print("execute", data, executionQueue)
+    command = data[0]
+    if command == _CMD_SUBCMD:
+        subcmd = data[1]
+        if subcmd == _SUBCMD_WAIT:
+            pass
+        elif subcmd == _SUBCMD_SHUTDOWN:
+            if data[2] == _HUBID or data[2] == 0:
+                hub.system.shutdown()
+        elif subcmd == _SUBCMD_STORE_I or subcmd == _SUBCMD_STORE_II:
+            slot, cmdName, cmd, vals = unpack_from('<B5sB12s', data, 2)
+            if subcmd == _SUBCMD_STORE_I:
+                commandStorage[slot] = pack_into('<5sB12s', 0, cmdName, cmd, vals)
+            else:
+                commandStorage[slot] = pack_into('<12s', 13, vals)
+        elif subcmd == _SUBCMD_EXECUTE:
+            commands = list(unpack_from('<23B', data, 2))
+            executionQueue = [executionQueue[0]] + commands + executionQueue[1:] # first command will be popped
+        elif (_HUBID == 5 and subcmd == _SUBCMD_RESET_I) or (_HUBID == 6 and subcmd == _SUBCMD_RESET_II):
+            mount1, top1, bottom1, mount2, top2, bottom2 = unpack_from('<hhhhhh', data, 2)
+            target = [10*mount1, 10*top1, 10*mount2, 10*top2]
+            for i in range(0, 4):
+                try:
+                    motors[i].reset_angle(target[i])
+                except:
+                    getMotor(_MOTORPORTS[i])
+    else:
+        mount1, top1, bottom1, mount2, top2, bottom2 = unpack_from('<hhhhhh', data, 1 + 12*(_HUBID - 5))
+        if command == _CMD_SPEED:
+            target = [2*mount1, top1, 2*mount2, top2]
+            for i in range(0, 4):
+                try:
+                    if target[i] == 0:
+                        motors[i].brake()
+                    else:
+                        motors[i].run(target[i])
+                except:
+                    getMotor(_MOTORPORTS[i])
+        elif command == _CMD_ANGLE:
+            target = [10*mount1, 10*top1, 10*mount2, 10*top2]
+            for i in range(0, 4):
+                try:
+                    motors[i].track_target(target[i])
+                except:
+                    getMotor(_MOTORPORTS[i])
 
 
 def getSensorValues():
@@ -169,6 +167,7 @@ def getCommand():
     if buttonMode == _BUTTON_IDLE:
         if hub.button.pressed():
             executeCommand(getSpeedCmd(0, 0))
+            executionQueue = []
             buttonMode = _BUTTON_ACTIVE
         else:
             receive = radio.observe(0)
