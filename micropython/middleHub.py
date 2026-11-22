@@ -65,6 +65,7 @@ def getMotor(port):
         motors[i].close()
     try:
         motors[i] = Motor(port, reset_angle=False)
+        motors[i].control.limits(acceleration=20000)
         #print("motor found", port)
     except:
         motors[i] = 0
@@ -130,13 +131,14 @@ def executeCommand(data):
     else:
         mount1, top1, bottom1, mount2, top2, bottom2 = unpack_from('<hhhhhh', data, 1 + 12*(_HUBID - 5))
         if command == _CMD_SPEED:
-            target = [2*mount1, top1, 2*mount2, top2]
+            target = [mount1, top1, mount2, top2]
             for i in range(0, 4):
                 try:
+                    motor = motors[i]
                     if target[i] == 0:
-                        motors[i].brake()
+                        motor.brake()
                     else:
-                        motors[i].run(target[i])
+                        motor.run(0.001*motor.control.limits()[0]*target[i])
                 except:
                     getMotor(_MOTORPORTS[i])
         elif command == _CMD_ANGLE:
@@ -154,7 +156,7 @@ def getSensorValues():
     for i in range(0, 4):
         try:
             angles[i] = motors[i].angle()
-            speeds[i] = motor[i].speed()
+            speeds[i] = motors[i].speed(10)
             #print("angle is", angles[i], "speed", speeds[i])
         except:
             getMotor(_MOTORPORTS[i])

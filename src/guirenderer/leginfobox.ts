@@ -1,4 +1,4 @@
-import { TextBlock, Container, Control, Image } from "babylonjs-gui";
+import { TextBlock, Container, Control, Image, Ellipse, Rectangle } from "babylonjs-gui";
 import { ipcRenderer } from 'electron';
 import { Infobox, buildText } from './infobox';
 import { GuiTexture } from './guitexture';
@@ -6,8 +6,10 @@ import { GuiTexture } from './guitexture';
 export class LegInfobox extends Infobox {
   gauge: Container;
   speedArrow: Indicator;
+  speedBar: CircleBar;
   angleArrow: Indicator;
   tiltArrow: Indicator;
+  rotationBar: CircleBar;
   rotationValue = 0;
   tiltValue = 0;
   speedValue = 0;
@@ -36,22 +38,36 @@ export class LegInfobox extends Infobox {
       this.tiltArrow.rotation = rotationToGauge(this.tiltValue);
       if(this.tiltArrow.highlight) {
 	this.infoText.text = printDegree(this.tiltValue);
+        this.rotationBar.currentValue = rotationToGauge(this.tiltValue);
+	this.rotationBar.update();
       }
     }
   }
   updateAngle = (event, arg1, arg2) => {
     if(this.name.startsWith(arg1)) {
       this.rotationValue = extractCoordinate(arg2, this.name);
-      if(!this.angleArrow.highlight) {
+      if(this.angleArrow.highlight) {
+        this.rotationBar.currentValue = rotationToGauge(this.rotationValue);
+	this.rotationBar.update();
+      }
+      else {
         this.angleArrow.rotation = rotationToGauge(this.rotationValue);
         if(this.infoText.color == "black") this.infoText.text = printDegree(this.rotationValue);
+	else if(this.tiltArrow.highlight) {
+          this.rotationBar.toValue = rotationToGauge(this.rotationValue);
+	  this.rotationBar.update();
+        }
       }
     }
   }
   updateMotorSpeed = (event, arg1, arg2) => {
     if(this.name.startsWith(arg1)) {
       this.speedValue = extractCoordinate(arg2, this.name);
-      if(!this.speedArrow.highlight) {
+      if(this.speedArrow.highlight) {
+	this.speedBar.currentValue = speedToGauge(this.speedValue);
+	this.speedBar.update();
+      }
+      else {
         this.speedArrow.rotation = speedToGauge(this.speedValue);
       }
     }
@@ -75,6 +91,58 @@ class Indicator extends Container {
   }
   updateImage() {
     this.arrowImage.source = "../public/arrow_" + (this.select ? "s" : (this.highlight ? "h" : "u")) + ".svg";
+  }
+}
+
+class SemiCircle extends Rectangle {
+  circle = new Ellipse();
+  pix = 0;
+  constructor(pix: number, thickness: number) {
+    super();
+    this.pix = pix;
+    this.widthInPixels = pix;
+    this.heightInPixels = 0.5*pix;
+    this.thickness = 0;
+    this.circle.widthInPixels = pix;
+    this.circle.heightInPixels = pix;
+    this.circle.topInPixels = 0.25*pix;
+    this.circle.thickness = thickness;
+    this.circle.color = "lightgrey";
+    this.circle.alpha = 0.6;
+    this.addControl(this.circle);
+  }
+  setRotation(angle: number) {
+    this.rotation = angle;
+    this.topInPixels = -0.25*this.pix*Math.cos(angle);
+    this.leftInPixels = 0.25*this.pix*Math.sin(angle);
+  }
+}
+
+class CircleBar extends Container {
+  topCirc: SemiCircle;
+  bottomCirc: SemiCircle;
+  currentValue = 0;
+  toValue = 0;
+  constructor(pix: number) {
+    super();
+    this.widthInPixels = pix;
+    this.heightInPixels = pix;
+    this.topCirc = new SemiCircle(pix, 0);
+    this.bottomCirc = new SemiCircle(pix, 6);
+    this.topCirc.circle.addControl(this.bottomCirc);
+    this.isVisible = false;
+    this.addControl(this.topCirc);
+  }
+  update() {
+    const diff = this.toValue - this.currentValue;
+    if((diff > 0 && diff < Math.PI) || (diff < 0 && diff < -Math.PI) ) {
+      this.topCirc.setRotation(0.5*Math.PI + this.currentValue);
+      this.bottomCirc.setRotation(diff - Math.PI);
+    }
+    else {
+      this.topCirc.setRotation(0.5*Math.PI + this.toValue);
+      this.bottomCirc.setRotation(-diff - Math.PI);
+    }
   }
 }
 
@@ -107,6 +175,10 @@ const buildAngleGauge = (ibox: LegInfobox) => {
   const middleRadius = 110;
   const outerRadius = 140;
 
+  ibox.speedBar = new CircleBar(2*outerRadius);
+  gauge.addControl(ibox.speedBar);
+  ibox.rotationBar = new CircleBar(2*innerRadius + 6);
+  gauge.addControl(ibox.rotationBar);
   const scale = new Image("scale", "../public/dial.svg");
   gauge.addControl(scale);
 
@@ -140,6 +212,9 @@ const buildAngleGauge = (ibox: LegInfobox) => {
       ibox.angleArrow.rotation = rotationToGauge(ibox.rotationValue);
       ibox.infoText.color = "lightgrey";
       ibox.infoText.text = gaugeToSpeed(angle).toString();
+      ibox.speedBar.currentValue = speedToGauge(ibox.speedValue);
+      ibox.speedBar.toValue = ibox.speedArrow.rotation;
+      ibox.speedBar.update();
       if(ibox.speedArrow.select) {
         ipcRenderer.send(ibox.name, "requestRotationSpeed", gaugeToSpeed(angle));
       }
@@ -152,6 +227,9 @@ const buildAngleGauge = (ibox: LegInfobox) => {
       ibox.angleArrow.rotation = angle;
       ibox.infoText.color = "lightgrey";
       ibox.infoText.text = printDegree(gaugeToRotation(angle));
+      ibox.rotationBar.currentValue = rotationToGauge(ibox.rotationValue);
+      ibox.rotationBar.toValue = angle;
+      ibox.rotationBar.update();
       if(ibox.angleArrow.select){
         ipcRenderer.send(ibox.name, "requestRotationAngle", gaugeToRotation(angle));
       }
@@ -164,6 +242,9 @@ const buildAngleGauge = (ibox: LegInfobox) => {
       ibox.angleArrow.rotation = rotationToGauge(ibox.rotationValue);
       ibox.infoText.color = "lightgrey";
       ibox.infoText.text = printDegree(ibox.tiltValue);
+      ibox.rotationBar.currentValue = rotationToGauge(ibox.tiltValue);
+      ibox.rotationBar.toValue = rotationToGauge(ibox.angleValue);
+      // ibox.rotationBar.update(); is slow
       if(ibox.tiltArrow.select) {
         ipcRenderer.send(ibox.name, "requestSync");
       }
@@ -180,6 +261,8 @@ const buildAngleGauge = (ibox: LegInfobox) => {
     ibox.speedArrow.updateImage();
     ibox.angleArrow.updateImage();
     ibox.tiltArrow.updateImage();
+    ibox.speedBar.isVisible = ibox.speedArrow.highlight;
+    ibox.rotationBar.isVisible = ibox.angleArrow.highlight || ibox.tiltArrow.highlight;
   };
   mouseOverlay.onPointerMoveObservable.add(gaugeOnPointer);
   mouseOverlay.onPointerOutObservable.add(gaugeOnPointer);

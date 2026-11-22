@@ -7,7 +7,7 @@
    viewBox="0 0 7.9374995 7.9375"
    version="1.1"
    id="svg27135"
-   inkscape:version="1.2.2 (b0a8486541, 2022-12-01)"
+   inkscape:version="1.4 (e7c3feb100, 2024-10-09)"
    sodipodi:docname="icon_sensorC_s.svg"
    xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
    xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
@@ -25,17 +25,48 @@
      inkscape:document-units="mm"
      showgrid="false"
      showguides="true"
-     inkscape:zoom="12.1156"
-     inkscape:cx="22.367856"
-     inkscape:cy="3.7967579"
+     inkscape:zoom="8.5670229"
+     inkscape:cx="20.485529"
+     inkscape:cy="-15.291193"
      inkscape:window-width="1920"
      inkscape:window-height="1029"
      inkscape:window-x="0"
      inkscape:window-y="27"
      inkscape:window-maximized="1"
-     inkscape:current-layer="layer1" />
+     inkscape:current-layer="layer1"
+     inkscape:lockguides="true" />
   <defs
      id="defs27132">
+    <inkscape:path-effect
+       effect="powermask"
+       id="path-effect27"
+       is_visible="true"
+       lpeversion="1"
+       uri="#mask-powermask-path-effect27"
+       invert="false"
+       hide_mask="false"
+       background="true"
+       background_color="#ffffffff" />
+    <inkscape:path-effect
+       effect="powermask"
+       id="path-effect18"
+       is_visible="true"
+       lpeversion="1"
+       uri="#mask-powermask-path-effect18"
+       invert="false"
+       hide_mask="false"
+       background="true"
+       background_color="#ffffffff" />
+    <inkscape:path-effect
+       effect="powermask"
+       id="path-effect10"
+       is_visible="true"
+       lpeversion="1"
+       uri="#mask-powermask-path-effect10"
+       invert="false"
+       hide_mask="false"
+       background="true"
+       background_color="#ffffffff" />
     <inkscape:path-effect
        effect="powermask"
        id="path-effect37432"
@@ -236,51 +267,183 @@
          values="-1 0 0 0 1 0 -1 0 0 1 0 0 -1 0 1 0 0 0 1 0 "
          in="fbSourceGraphic" />
     </filter>
-    <mask
-       maskUnits="userSpaceOnUse"
-       id="mask-powermask-path-effect37432">
-      <path
-         id="mask-powermask-path-effect37432_box"
-         style="fill:#ffffff;fill-opacity:1"
-         d="M -1,-1 H 8.9375 V 8.9375 H -1 Z" />
-      <g
-         id="g37430"
-         style="fill:#ff0000">
-        <path
-           id="path37422"
-           style="font-weight:bold;font-size:3.47765px;line-height:1.25;-inkscape-font-specification:'sans-serif Bold';fill:none;stroke:#000000;stroke-width:0.410272;stroke-dasharray:none;stroke-dashoffset:18.2413"
-           d="m 4.8554191,6.4872879 c 0,0.1772581 -0.4014327,0.3209542 -0.8966251,0.3209542 -0.4951924,0 -0.8966251,-0.1436961 -0.8966251,-0.3209542"
-           sodipodi:nodetypes="csc" />
-        <path
-           id="path37424"
-           style="font-weight:bold;font-size:3.47765px;line-height:1.25;-inkscape-font-specification:'sans-serif Bold';fill:none;stroke:#000000;stroke-width:0.425457;stroke-dasharray:none;stroke-dashoffset:18.2413"
-           d="m 6.1016242,6.4790294 c 0,0.4909991 -0.9253443,0.8890323 -2.0668131,0.8890323 -1.1414696,0 -2.0668106,-0.3980332 -2.0668106,-0.8890323"
-           sodipodi:nodetypes="csc" />
-        <path
-           id="path37426"
-           style="font-weight:bold;font-size:3.47765px;line-height:1.25;-inkscape-font-specification:'sans-serif Bold';fill:none;stroke:#000000;stroke-width:0.555198;stroke-dashoffset:18.2413"
-           d="M 0.93110955,1.2478234 H 6.986478 V 5.9810778 H 0.93110955 Z" />
-        <path
-           d="m 4.8749775,5.1816104 q -0.1799956,0.093394 -0.3752738,0.14094 -0.1952782,0.047546 -0.4075371,0.047546 -0.6333806,0 -1.0035601,-0.3531988 Q 2.718427,4.6620006 2.718427,4.0557892 q 0,-0.6079095 0.3701795,-0.9611083 Q 3.458786,2.739784 4.0921666,2.739784 q 0.2122589,0 0.4075371,0.047546 0.1952782,0.047546 0.3752738,0.1409399 v 0.524704 Q 4.6932838,3.3290147 4.5166844,3.2712803 4.340085,3.2135459 4.1448068,3.2135459 q -0.3498026,0 -0.5501751,0.2241454 -0.2003724,0.2241454 -0.2003724,0.6180979 0,0.3922545 0.2003724,0.6163999 0.2003725,0.2241454 0.5501751,0.2241454 0.1952782,0 0.3718776,-0.057735 0.1765994,-0.057734 0.3582931,-0.1816936 z"
-           id="path37428"
-           style="font-weight:bold;font-size:3.47765px;line-height:1.25;-inkscape-font-specification:'sans-serif Bold';fill:#000000;stroke-width:0.217352" />
-      </g>
-    </mask>
     <filter
-       id="mask-powermask-path-effect37432_inverse"
-       inkscape:label="filtermask-powermask-path-effect37432"
+       id="mask-powermask-path-effect7_inverse"
+       inkscape:label="filtermask-powermask-path-effect7"
        style="color-interpolation-filters:sRGB"
        height="100"
        width="100"
        x="-50"
        y="-50">
       <feColorMatrix
-         id="mask-powermask-path-effect37432_primitive1"
+         id="mask-powermask-path-effect7_primitive1"
          values="1"
          type="saturate"
          result="fbSourceGraphic" />
       <feColorMatrix
-         id="mask-powermask-path-effect37432_primitive2"
+         id="mask-powermask-path-effect7_primitive2"
+         values="-1 0 0 0 1 0 -1 0 0 1 0 0 -1 0 1 0 0 0 1 0 "
+         in="fbSourceGraphic" />
+    </filter>
+    <filter
+       id="mask-powermask-path-effect5_inverse"
+       inkscape:label="filtermask-powermask-path-effect5"
+       style="color-interpolation-filters:sRGB"
+       height="100"
+       width="100"
+       x="-50"
+       y="-50">
+      <feColorMatrix
+         id="mask-powermask-path-effect5_primitive1"
+         values="1"
+         type="saturate"
+         result="fbSourceGraphic" />
+      <feColorMatrix
+         id="mask-powermask-path-effect5_primitive2"
+         values="-1 0 0 0 1 0 -1 0 0 1 0 0 -1 0 1 0 0 0 1 0 "
+         in="fbSourceGraphic" />
+    </filter>
+    <filter
+       id="mask-powermask-path-effect6_inverse"
+       inkscape:label="filtermask-powermask-path-effect6"
+       style="color-interpolation-filters:sRGB"
+       height="100"
+       width="100"
+       x="-50"
+       y="-50">
+      <feColorMatrix
+         id="mask-powermask-path-effect6_primitive1"
+         values="1"
+         type="saturate"
+         result="fbSourceGraphic" />
+      <feColorMatrix
+         id="mask-powermask-path-effect6_primitive2"
+         values="-1 0 0 0 1 0 -1 0 0 1 0 0 -1 0 1 0 0 0 1 0 "
+         in="fbSourceGraphic" />
+    </filter>
+    <filter
+       id="mask-powermask-path-effect8_inverse"
+       inkscape:label="filtermask-powermask-path-effect8"
+       style="color-interpolation-filters:sRGB"
+       height="100"
+       width="100"
+       x="-50"
+       y="-50">
+      <feColorMatrix
+         id="mask-powermask-path-effect8_primitive1"
+         values="1"
+         type="saturate"
+         result="fbSourceGraphic" />
+      <feColorMatrix
+         id="mask-powermask-path-effect8_primitive2"
+         values="-1 0 0 0 1 0 -1 0 0 1 0 0 -1 0 1 0 0 0 1 0 "
+         in="fbSourceGraphic" />
+    </filter>
+    <filter
+       id="mask-powermask-path-effect9_inverse"
+       inkscape:label="filtermask-powermask-path-effect9"
+       style="color-interpolation-filters:sRGB"
+       height="100"
+       width="100"
+       x="-50"
+       y="-50">
+      <feColorMatrix
+         id="mask-powermask-path-effect9_primitive1"
+         values="1"
+         type="saturate"
+         result="fbSourceGraphic" />
+      <feColorMatrix
+         id="mask-powermask-path-effect9_primitive2"
+         values="-1 0 0 0 1 0 -1 0 0 1 0 0 -1 0 1 0 0 0 1 0 "
+         in="fbSourceGraphic" />
+    </filter>
+    <filter
+       id="mask-powermask-path-effect14_inverse"
+       inkscape:label="filtermask-powermask-path-effect14"
+       style="color-interpolation-filters:sRGB"
+       height="100"
+       width="100"
+       x="-50"
+       y="-50">
+      <feColorMatrix
+         id="mask-powermask-path-effect14_primitive1"
+         values="1"
+         type="saturate"
+         result="fbSourceGraphic" />
+      <feColorMatrix
+         id="mask-powermask-path-effect14_primitive2"
+         values="-1 0 0 0 1 0 -1 0 0 1 0 0 -1 0 1 0 0 0 1 0 "
+         in="fbSourceGraphic" />
+    </filter>
+    <filter
+       id="mask-powermask-path-effect23_inverse"
+       inkscape:label="filtermask-powermask-path-effect23"
+       style="color-interpolation-filters:sRGB"
+       height="100"
+       width="100"
+       x="-50"
+       y="-50">
+      <feColorMatrix
+         id="mask-powermask-path-effect23_primitive1"
+         values="1"
+         type="saturate"
+         result="fbSourceGraphic" />
+      <feColorMatrix
+         id="mask-powermask-path-effect23_primitive2"
+         values="-1 0 0 0 1 0 -1 0 0 1 0 0 -1 0 1 0 0 0 1 0 "
+         in="fbSourceGraphic" />
+    </filter>
+    <mask
+       maskUnits="userSpaceOnUse"
+       id="mask-powermask-path-effect27">
+      <path
+         id="mask-powermask-path-effect27_box"
+         style="fill:#ffffff;fill-opacity:1"
+         d="M -1,-1 H 8.9375 V 8.9375 H -1 Z" />
+      <g
+         id="g27"
+         style="fill:#ff0000">
+        <path
+           id="path23"
+           style="font-weight:bold;font-size:3.47765px;line-height:1.25;-inkscape-font-specification:'sans-serif Bold';fill:none;stroke:#000000;stroke-width:0.3;stroke-dasharray:none;stroke-dashoffset:18.2413"
+           d="m 4.8653751,6.4872879 c 0,0.1772581 -0.4014327,0.3209542 -0.8966251,0.3209542 -0.4951924,0 -0.8966251,-0.1436961 -0.8966251,-0.3209542"
+           sodipodi:nodetypes="csc" />
+        <path
+           id="path24"
+           style="font-weight:bold;font-size:3.47765px;line-height:1.25;-inkscape-font-specification:'sans-serif Bold';fill:none;stroke:#000000;stroke-width:0.3;stroke-dasharray:none;stroke-dashoffset:18.2413"
+           d="m 6.0355618,6.4790294 c 0,0.4909991 -0.9253443,0.8890323 -2.0668131,0.8890323 -1.1414696,0 -2.0668106,-0.3980332 -2.0668106,-0.8890323"
+           sodipodi:nodetypes="csc" />
+        <path
+           id="path25"
+           style="font-weight:bold;font-size:3.47765px;line-height:1.25;-inkscape-font-specification:'sans-serif Bold';fill:none;stroke:#000000;stroke-width:0.5;stroke-dasharray:none;stroke-dashoffset:18.2413"
+           d="m 1.9993991,1.7769901 h 3.9387017 v 2.8957938 c 0,0 -0.5728276,1.3082939 -1.9693508,1.3082939 -1.3965232,0 -1.9693509,-1.3082939 -1.9693509,-1.3082939 z"
+           sodipodi:nodetypes="ccczcc" />
+        <path
+           d="m 4.8749775,5.1816104 q -0.1799956,0.093394 -0.3752738,0.14094 -0.1952782,0.047546 -0.4075371,0.047546 -0.6333806,0 -1.0035601,-0.3531988 Q 2.718427,4.6620006 2.718427,4.0557892 q 0,-0.6079095 0.3701795,-0.9611083 Q 3.458786,2.739784 4.0921666,2.739784 q 0.2122589,0 0.4075371,0.047546 0.1952782,0.047546 0.3752738,0.1409399 v 0.524704 Q 4.6932838,3.3290147 4.5166844,3.2712803 4.340085,3.2135459 4.1448068,3.2135459 q -0.3498026,0 -0.5501751,0.2241454 -0.2003724,0.2241454 -0.2003724,0.6180979 0,0.3922545 0.2003724,0.6163999 0.2003725,0.2241454 0.5501751,0.2241454 0.1952782,0 0.3718776,-0.057735 0.1765994,-0.057734 0.3582931,-0.1816936 z"
+           id="path26"
+           style="font-weight:bold;font-size:3.47765px;line-height:1.25;-inkscape-font-specification:'sans-serif Bold';fill:#000000;stroke-width:0.217352" />
+        <path
+           id="path27"
+           style="fill:#000000;fill-opacity:1;stroke-width:0.499999;paint-order:markers fill stroke"
+           d="m 0.48,0.6 h 7.011 v 0.6229411 c 0,0.2661644 -0.2147619,0.4804412 -0.4809263,0.4804412 H 0.96088237 C 0.69471795,1.7033823 0.47825657,1.4890998 0.48,1.2229411 Z"
+           sodipodi:nodetypes="ccssssc" />
+      </g>
+    </mask>
+    <filter
+       id="mask-powermask-path-effect27_inverse"
+       inkscape:label="filtermask-powermask-path-effect27"
+       style="color-interpolation-filters:sRGB"
+       height="100"
+       width="100"
+       x="-50"
+       y="-50">
+      <feColorMatrix
+         id="mask-powermask-path-effect27_primitive1"
+         values="1"
+         type="saturate"
+         result="fbSourceGraphic" />
+      <feColorMatrix
+         id="mask-powermask-path-effect27_primitive2"
          values="-1 0 0 0 1 0 -1 0 0 1 0 0 -1 0 1 0 0 0 1 0 "
          in="fbSourceGraphic" />
     </filter>
@@ -291,10 +454,11 @@
      id="layer1">
     <path
        id="rect37406"
-       style="fill:#000000;stroke-width:0.255648;fill-opacity:0.80000001"
+       style="fill:#000000;fill-opacity:0.8;stroke-width:0.255648"
        d="M 0,0 H 7.9375 V 7.9375 H 0 Z"
-       mask="url(#mask-powermask-path-effect37432)"
-       inkscape:path-effect="#path-effect37432"
+       mask="url(#mask-powermask-path-effect27)"
+       sodipodi:nodetypes="ccccc"
+       inkscape:path-effect="#path-effect27"
        inkscape:original-d="M 0,0 H 7.9375 V 7.9375 H 0 Z" />
   </g>
 </svg>

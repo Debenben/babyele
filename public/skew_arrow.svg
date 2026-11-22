@@ -7,7 +7,7 @@
    viewBox="0 0 7.9374998 7.9375"
    version="1.1"
    id="svg19110"
-   inkscape:version="1.2.2 (b0a8486541, 2022-12-01)"
+   inkscape:version="1.4 (e7c3feb100, 2024-10-09)"
    sodipodi:docname="skew_arrow.svg"
    xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
    xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
@@ -24,9 +24,9 @@
      inkscape:deskcolor="#d1d1d1"
      inkscape:document-units="mm"
      showgrid="false"
-     inkscape:zoom="4.2835116"
-     inkscape:cx="76.806142"
-     inkscape:cy="54.16117"
+     inkscape:zoom="24.2312"
+     inkscape:cx="10.42045"
+     inkscape:cy="25.339232"
      inkscape:window-width="1920"
      inkscape:window-height="1029"
      inkscape:window-x="0"
@@ -40,9 +40,14 @@
      inkscape:groupmode="layer"
      id="layer1">
     <path
-       style="fill:#000000;fill-opacity:0.8;stroke:none;stroke-width:0.177817px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1"
-       d="M 4.2463155,7.6294609 H 0.41874546 L 4.2403085,4.3250919 Z"
+       style="fill:#000000;fill-opacity:0.6;stroke:none;stroke-width:0.177817px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1"
+       d="M 4.2463155,7.6294609 3.2866576,7.6215186 3.017,7.3553661 V 6.3208174 L 1.5904311,7.6238003 0.41874546,7.629 0.15289224,7.3698762 3.9680496,4.0604167 4.2403085,4.325 Z"
        id="path19105"
-       sodipodi:nodetypes="cccc" />
+       sodipodi:nodetypes="cccccccccc" />
+    <path
+       style="fill:#000000;fill-opacity:0.6;stroke:none;stroke-width:0.177817px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1"
+       d="M 4.2463155,7.6294609 H 3.3 v -1.5875 l -1.7,1.5875 H 0.41874546 L 4.2403085,4.3250919 Z"
+       id="path1"
+       sodipodi:nodetypes="ccccccc" />
   </g>
 </svg>

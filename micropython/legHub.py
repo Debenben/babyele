@@ -116,6 +116,7 @@ def getMotor(port):
         motor.close()
     try:
         motor = Motor(port, reset_angle=False)
+        motor.control.limits(acceleration=20000)
         #print("motor found")
     except:
         motor = 0
@@ -218,7 +219,7 @@ def executeCommand(data):
                 if bottom == 0:
                     motor.brake()
                 else:
-                    motor.run(bottom)
+                    motor.run(0.001*motor.control.limits()[0]*bottom)
             except:
                 getMotor(_MOTORPORT)
         elif command == _CMD_ANGLE:
@@ -234,7 +235,7 @@ def getSensorValues():
 
     try:
         angle = motor.angle()
-        speed = motor.speed()
+        speed = motor.speed(10)
         #print("angle is", angle, "speed", speed)
     except:
         getMotor(_MOTORPORT)

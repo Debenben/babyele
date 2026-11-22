@@ -50,6 +50,8 @@ const buildHeading = (infobox: Infobox) => {
   block.paddingLeft = "5px";
   block.color = "black";
   block.onPointerDownObservable.add((vec) => {
+    infobox.guiTexture.texture.removeControl(infobox); // to show on top of other infoboxes
+    infobox.guiTexture.texture.addControl(infobox);
     ipcRenderer.emit('startGuiDrag', 'dragEvent', infobox, vec);
     heading.thickness = 1;
   });

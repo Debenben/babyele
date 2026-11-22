@@ -7,7 +7,7 @@
    viewBox="0 0 7.9374995 7.9375"
    version="1.1"
    id="svg27135"
-   inkscape:version="1.2.2 (b0a8486541, 2022-12-01)"
+   inkscape:version="1.4 (e7c3feb100, 2024-10-09)"
    sodipodi:docname="icon_battery_s.svg"
    xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
    xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
@@ -25,9 +25,9 @@
      inkscape:document-units="mm"
      showgrid="false"
      showguides="true"
-     inkscape:zoom="12.1156"
-     inkscape:cx="30.786754"
-     inkscape:cy="30.621678"
+     inkscape:zoom="17.134046"
+     inkscape:cx="23.403696"
+     inkscape:cy="14.474106"
      inkscape:window-width="1920"
      inkscape:window-height="1029"
      inkscape:window-x="0"
@@ -36,6 +36,16 @@
      inkscape:current-layer="layer1" />
   <defs
      id="defs27132">
+    <inkscape:path-effect
+       effect="powermask"
+       id="path-effect10"
+       is_visible="true"
+       lpeversion="1"
+       uri="#mask-powermask-path-effect10"
+       invert="false"
+       hide_mask="false"
+       background="true"
+       background_color="#ffffffff" />
     <inkscape:path-effect
        effect="powermask"
        id="path-effect27712"
@@ -228,55 +238,77 @@
     </filter>
     <mask
        maskUnits="userSpaceOnUse"
-       id="mask-powermask-path-effect27712">
+       id="mask-powermask-path-effect10">
       <path
-         id="mask-powermask-path-effect27712_box"
+         id="mask-powermask-path-effect10_box"
          style="fill:#ffffff;fill-opacity:1"
          d="M -1,-1 H 8.9375 V 8.9375 H -1 Z" />
       <g
-         id="g27710"
+         id="g10"
          style="">
         <g
-           id="g27708">
-          <path
-             style="color:#000000;fill:#000000;stroke-dashoffset:18.2413;-inkscape-stroke:none"
-             d="M 0.79101562,0.65625 V 7.1796875 H 6.6621094 V 0.65625 Z M 1.4101562,1.2734375 H 6.0429687 V 6.5605469 H 1.4101562 Z"
-             id="path27698"
-             sodipodi:nodetypes="cccccccccc" />
-          <path
-             id="path27700"
-             style="stroke-width:0.152839;stroke-dashoffset:18.2413"
-             d="M 6.445251,2.830076 H 7.3151099 V 5.0047233 H 6.445251 Z" />
-          <path
-             id="path27702"
-             style="stroke-width:0.216147;stroke-dashoffset:18.2413"
-             d="M 1.8784918,1.7427523 H 2.7483507 V 6.092047 H 1.8784918 Z" />
-          <path
-             id="path27704"
-             style="stroke-width:0.216147;stroke-dashoffset:18.2413"
-             d="m 3.1832802,1.7427523 h 0.869859 V 6.092047 h -0.869859 z" />
-          <path
-             id="path27706"
-             style="stroke-width:0.216147;stroke-dashoffset:18.2413"
-             d="M 4.4880681,1.7427523 H 5.357927 V 6.092047 H 4.4880681 Z" />
+           id="g9"
+           transform="translate(0.034023)">
+          <rect
+             style="fill:#000000;fill-opacity:1;stroke:none;stroke-width:0.734108;paint-order:markers fill stroke"
+             id="rect7"
+             width="0.92035162"
+             height="4.3348899"
+             x="1.820347"
+             y="1.8013051"
+             ry="0.22930148"
+             d="m 2.0496484,1.8013051 h 0.4617487 c 0.127033,0 0.2293015,0.1022684 0.2293015,0.2293014 v 3.876287 c 0,0.127033 -0.1022685,0.2293014 -0.2293015,0.2293014 H 2.0496484 c -0.127033,0 -0.2293014,-0.1022684 -0.2293014,-0.2293014 v -3.876287 c 0,-0.127033 0.1022684,-0.2293014 0.2293014,-0.2293014 z" />
+          <rect
+             style="fill:#000000;fill-opacity:1;stroke:none;stroke-width:0.734108;paint-order:markers fill stroke"
+             id="rect8"
+             width="0.92035162"
+             height="4.3348899"
+             x="3.1743174"
+             y="1.8013051"
+             ry="0.22930148"
+             d="m 3.4036188,1.8013051 h 0.4617487 c 0.127033,0 0.2293015,0.1022684 0.2293015,0.2293014 v 3.876287 c 0,0.127033 -0.1022685,0.2293014 -0.2293015,0.2293014 H 3.4036188 c -0.127033,0 -0.2293014,-0.1022684 -0.2293014,-0.2293014 v -3.876287 c 0,-0.127033 0.1022684,-0.2293014 0.2293014,-0.2293014 z" />
+          <rect
+             style="fill:#000000;fill-opacity:1;stroke:none;stroke-width:0.734108;paint-order:markers fill stroke"
+             id="rect9"
+             width="0.92035162"
+             height="4.3348899"
+             x="4.5282879"
+             y="1.8013051"
+             ry="0.22930148"
+             d="M 4.7575894,1.8013051 H 5.219338 c 0.1270331,0 0.2293015,0.1022684 0.2293015,0.2293014 v 3.876287 c 0,0.127033 -0.1022684,0.2293014 -0.2293015,0.2293014 H 4.7575894 c -0.1270331,0 -0.2293015,-0.1022684 -0.2293015,-0.2293014 v -3.876287 c 0,-0.127033 0.1022684,-0.2293014 0.2293015,-0.2293014 z" />
         </g>
+        <path
+           id="path9"
+           style="stroke-width:0.499999;paint-order:markers fill stroke"
+           d="M 1.2090325,0.74904983 C 0.9181678,0.74904983 0.684,0.98321763 0.684,1.2740825 v 5.3893351 c 0,0.2908648 0.2341678,0.5250326 0.5250325,0.5250326 h 4.9189674 c 0.2908649,0 0.5250325,-0.2341678 0.5250325,-0.5250326 V 1.2740825 c 0,-0.29086487 -0.2341676,-0.52503267 -0.5250325,-0.52503267 z M 1.5818637,1.2079366 H 5.686006 c 0.2493802,0 0.4501017,0.2012383 0.4501017,0.4506185 v 4.6203898 c 0,0.2493802 -0.2007215,0.4501018 -0.4501017,0.4501018 H 1.5818637 c -0.2493803,0 -0.4501017,-0.2007216 -0.4501017,-0.4501018 V 1.6585551 c 0,-0.2493802 0.2007214,-0.4506185 0.4501017,-0.4506185 z"
+           sodipodi:nodetypes="ssssssssssssssssss" />
+        <rect
+           style="fill:#000000;fill-opacity:1;stroke:none;stroke-width:0.450069;paint-order:markers fill stroke"
+           id="rect10"
+           width="0.81842405"
+           height="1.8375938"
+           x="-7.0569777"
+           y="3.049953"
+           ry="0.19830151"
+           transform="scale(-1,1)"
+           d="m -6.8586762,3.049953 h 0.421821 c 0.109859,0 0.1983015,0.088443 0.1983015,0.1983015 v 1.4409908 c 0,0.109859 -0.088443,0.1983015 -0.1983015,0.1983015 h -0.421821 c -0.1098591,0 -0.1983015,-0.088443 -0.1983015,-0.1983015 V 3.2482545 c 0,-0.109859 0.088442,-0.1983015 0.1983015,-0.1983015 z" />
       </g>
     </mask>
     <filter
-       id="mask-powermask-path-effect27712_inverse"
-       inkscape:label="filtermask-powermask-path-effect27712"
+       id="mask-powermask-path-effect10_inverse"
+       inkscape:label="filtermask-powermask-path-effect10"
        style="color-interpolation-filters:sRGB"
        height="100"
        width="100"
        x="-50"
        y="-50">
       <feColorMatrix
-         id="mask-powermask-path-effect27712_primitive1"
+         id="mask-powermask-path-effect10_primitive1"
          values="1"
          type="saturate"
          result="fbSourceGraphic" />
       <feColorMatrix
-         id="mask-powermask-path-effect27712_primitive2"
+         id="mask-powermask-path-effect10_primitive2"
          values="-1 0 0 0 1 0 -1 0 0 1 0 0 -1 0 1 0 0 0 1 0 "
          in="fbSourceGraphic" />
     </filter>
@@ -285,15 +317,21 @@
      inkscape:label="Layer 1"
      inkscape:groupmode="layer"
      id="layer1">
-    <rect
-       style="fill:#000000;stroke:none;stroke-width:0.480366;stroke-dashoffset:18.2413;fill-opacity:0.80000001"
+    <path
+       style="fill:#000000;fill-opacity:0.8;stroke:none;stroke-width:0.480366;stroke-dashoffset:18.2413"
        id="rect27298"
        width="7.9375"
        height="7.9375"
        x="0"
        y="0"
-       mask="url(#mask-powermask-path-effect27712)"
-       inkscape:path-effect="#path-effect27712"
+       mask="url(#mask-powermask-path-effect10)"
+       sodipodi:type="rect"
+       inkscape:path-effect="#path-effect10"
        d="M 0,0 H 7.9375 V 7.9375 H 0 Z" />
+    <g
+       id="g27710">
+      <g
+         id="g27708" />
+    </g>
   </g>
 </svg>
