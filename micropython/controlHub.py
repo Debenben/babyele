@@ -55,7 +55,7 @@ _TOP_MOTOR_MAX_SPEED = const(756)
 _BOTTOM_MOTOR_RANGE = const(29531)
 _BOTTOM_MOTOR_MAX_SPEED = const(756)
 
-_LEDICONS = [
+_LEDSELECTICONS = [
 Matrix(
     [
         [  0,   0,   0,   0,   0],
@@ -184,6 +184,25 @@ Matrix(
         [100, 100, 100, 100, 100],
     ]
 )]
+
+_NUMBERS = [
+    [[1,1,1,1,1],[1,1,1,1,1]],
+    [[0,0,0,0,0],[1,1,1,1,1]],
+    [[1,0,1,1,1],[1,1,1,0,1]],
+    [[1,0,1,0,1],[1,1,1,1,1]],
+    [[1,1,1,0,0],[0,1,1,1,1]],
+    [[1,1,1,0,1],[1,0,1,1,1]],
+    [[1,1,1,1,1],[1,0,1,1,1]],
+    [[1,0,0,0,0],[1,1,1,1,1]],
+    [[1,1,0,1,1],[1,1,0,1,1]],
+    [[1,1,1,0,1],[1,1,1,1,1]],
+    [[0,1,1,1,1],[0,0,1,1,0]],
+    [[1,1,1,1,1],[0,0,1,1,0]],
+    [[0,1,1,1,1],[0,1,0,0,1]],
+    [[0,0,1,1,0],[1,1,1,1,1]],
+    [[0,1,1,1,1],[0,1,1,0,1]],
+    [[0,1,1,1,1],[1,0,1,0,0]]
+]
 
 loopCounter = 0
 commandCounter = 0
@@ -368,6 +387,8 @@ defaultLegPositions = [0.5*_LEG_SEPARATION_LENGTH, -_LEG_MOUNT_HEIGHT,  (0.5*_LE
 mountAngleOffset = invCosLaw(_LEG_PISTON_HEIGHT, _LEG_PISTON_WIDTH, _LEG_PISTON_LENGTH)
 
 
+_LIMIT = const(210)
+_LATENCY = const(10)
 def getEvolvedMotorAngles():
     _unpack = unpack_from
     _hub_data = hubSensorData
@@ -378,40 +399,50 @@ def getEvolvedMotorAngles():
     # speeds = [None]*12
     data = _hub_data[1]
     if data is not None:
-        dt = (10 + min(200, now - _hub_times[1]))*0.001
+        _dt = _LATENCY + now - _hub_times[1]
+        if _dt > _LIMIT:
+            _dt = _LIMIT
         base, speed = _unpack('<hh', data, 8)
-        _angles[2] = base*10 + int(speed*dt)
+        _angles[2] = base*10 + floor(speed*_dt*0.001)
         # bases[2] = base*10
         # speeds[2] = speed
     data = _hub_data[2]
     if data is not None:
-        dt = (10 + min(200, now - _hub_times[2]))*0.001
+        _dt = _LATENCY + now - _hub_times[2]
+        if _dt > _LIMIT:
+            _dt = _LIMIT
         base, speed = _unpack('<hh', data, 8)
-        _angles[5] = base*10 + int(speed*dt)
+        _angles[5] = base*10 + floor(speed*_dt*0.001)
         # bases[5] = base*10
         # speeds[5] = speed
     data = _hub_data[3]
     if data is not None:
-        dt = (10 + min(200, now - _hub_times[3]))*0.001
+        _dt = _LATENCY + now - _hub_times[3]
+        if _dt > _LIMIT:
+            _dt = _LIMIT
         base, speed = _unpack('<hh', data, 8)
-        _angles[8] = base*10 + int(speed*dt)
+        _angles[8] = base*10 + floor(speed*_dt*0.001)
         # bases[8] = base*10
         # speeds[8] = speed
     data = _hub_data[4]
     if data is not None:
-        dt = (10 + min(200, now - _hub_times[4]))*0.001
+        _dt = _LATENCY + now - _hub_times[4]
+        if _dt > _LIMIT:
+            _dt = _LIMIT
         base, speed = _unpack('<hh', data, 8)
-        _angles[11] = base*10 + int(speed*dt)
+        _angles[11] = base*10 + floor(speed*_dt*0.001)
         # bases[11] = base*10
         # speeds[11] = speed
     data = _hub_data[5]
     if data is not None:
-        dt = (10 + min(200, now - _hub_times[5]))*0.001
+        _dt = _LATENCY + now - _hub_times[5]
+        if _dt > _LIMIT:
+            _dt = _LIMIT
         b0, b1, b3, b4, s0, s1, s3, s4 = _unpack('<hhhhhhhh', data, 8)
-        _angles[0] = b0*10 + int(s0*dt)
-        _angles[1] = b1*10 + int(s1*dt)
-        _angles[3] = b3*10 + int(s3*dt)
-        _angles[4] = b4*10 + int(s4*dt)
+        _angles[0] = b0*10 + floor(s0*_dt*0.001)
+        _angles[1] = b1*10 + floor(s1*_dt*0.001)
+        _angles[3] = b3*10 + floor(s3*_dt*0.001)
+        _angles[4] = b4*10 + floor(s4*_dt*0.001)
         # bases[0] = b0*10
         # bases[1] = b1*10
         # bases[3] = b3*10
@@ -422,12 +453,14 @@ def getEvolvedMotorAngles():
         # speeds[4] = s4
     data = _hub_data[6]
     if data is not None:
-        dt = (10 + min(200, now - _hub_times[6]))*0.001
+        _dt = _LATENCY + now - _hub_times[6]
+        if _dt > _LIMIT:
+            _dt = _LIMIT
         b6, b7, b9, b10, s6, s7, s9, s10 = _unpack('<hhhhhhhh', data, 8)
-        _angles[6] = b6*10 + int(s6*dt)
-        _angles[7] = b7*10 + int(s7*dt)
-        _angles[9] = b9*10 + int(s9*dt)
-        _angles[10] = b10*10 + int(s10*dt)
+        _angles[6] = b6*10 + floor(s6*_dt*0.001)
+        _angles[7] = b7*10 + floor(s7*_dt*0.001)
+        _angles[9] = b9*10 + floor(s9*_dt*0.001)
+        _angles[10] = b10*10 + floor(s10*_dt*0.001)
         # bases[6] = b6*10
         # bases[7] = b7*10
         # bases[9] = b9*10
@@ -717,21 +750,6 @@ def moveLegPositions(moveSpeed):
     return executeCommand(pack('<B12h',_CMD_SPEED, *motorSpeeds))
 
 
-def syncWithTilt():
-    legAngles = legAnglesFromAccelerations(getDogAcceleration(), getTopAccelerations(), getBottomAccelerations())
-    if legAngles is None:
-        hub.speaker.beep(20, 400)
-        return
-    motorAngles = motorAnglesFromLegAngles(legAngles)
-    for i in range(12):
-        motorAngles[i] = round(0.1*motorAngles[i])
-    executeCommand(pack('<2B6hB5h',_CMD_SUBCMD, _SUBCMD_RESET_I, *motorAngles[0:6], 0,0,0,0,0,0))
-    hub.speaker.beep(500, 100)
-    wait(300)
-    executeCommand(pack('<2B6hB5h',_CMD_SUBCMD, _SUBCMD_RESET_II, *motorAngles[6:12], 0,0,0,0,0,0))
-    hub.speaker.beep(500, 100)
-
-
 def getSpeedCmd(speed, counter):
     buffer = bytearray(pack('<B12h',_CMD_SPEED, 0,0,0, 0,0,0, 0,0,0, 0,0,0))
     pack_into('<h', buffer, 1 + 2*counter, speed)
@@ -809,6 +827,19 @@ def executeCommand(data):
             popQueueIfEqual(data)
             commands = list(unpack_from('<23B', data, 2))
             executionQueue = commands + executionQueue
+        elif subcmd == _SUBCMD_SYNC:
+            legAngles = legAnglesFromAccelerations(getDogAcceleration(), getTopAccelerations(), getBottomAccelerations())
+            if legAngles is None:
+                hub.speaker.beep(20, 400)
+                return
+            motorAngles = motorAnglesFromLegAngles(legAngles)
+            for i in range(12):
+                motorAngles[i] = int(motorAngles[i]//10)
+            executeCommand(pack('<2B6hB5h',_CMD_SUBCMD, _SUBCMD_RESET_I, *motorAngles[0:6], 0,0,0,0,0,0))
+            hub.speaker.beep(500, 100)
+            wait(300)
+            executeCommand(pack('<2B6hB5h',_CMD_SUBCMD, _SUBCMD_RESET_II, *motorAngles[6:12], 0,0,0,0,0,0))
+            hub.speaker.beep(500, 100)
         else:
             sendCommand(data)
     else:
@@ -817,6 +848,7 @@ def executeCommand(data):
 
 def getSensorData():
     global hubSensorData, hubTimestamps, hubChecksums, commandCounter, transmissionCheck
+    _isSubCmd = transmittedCommand[0] == _CMD_SUBCMD
     for i in range(1, 7):
         receive = None
         try:
@@ -824,26 +856,26 @@ def getSensorData():
         except:
             pass
         if receive:
-            data = receive[0]
-            if data == hubSensorData[i]:
+            if receive[0] == hubSensorData[i]:
                 continue
             else:
-                hubSensorData[i] = data
+                hubSensorData[i] = receive[0]
                 hubTimestamps[i] = time.time()
-            hubChecksums[i] = receive[0][1]
-            if hubChecksums[i] == (transmittedChecksum ^ (commandCounter & (1 << i))):
-                transmissionCheck |= (1 << i)
-                if transmittedCommand[0] == _CMD_SUBCMD:
+                hubChecksums[i] = receive[0][1]
+                if _isSubCmd and hubChecksums[i] == (transmittedChecksum ^ (commandCounter & (1 << i))):
+                    transmissionCheck |= (1 << i)
                     commandCounter ^= (1 << i)
-                    sendCommand(transmittedCommand)
+                    radio.broadcast([bytearray([commandCounter]) + transmittedCommand[1:]])
+                elif hubChecksums[i] == transmittedChecksum:
+                    transmissionCheck |= (1 << i)    
     if not (transmissionCheck & 0x7e) == 0x7e:
         return
     if transmittedCommand[0] == _CMD_ANGLE:
         motorAngles = getEvolvedMotorAngles()
-        targetAngles = unpack_from('<B12h', transmittedCommand)[1:]
-        #print("motorA", motorAngles, "targetA", targetAngles)
         if not motorAngles:
             return
+        targetAngles = unpack_from('<12h', transmittedCommand, 1)
+        #print("motorA", motorAngles, "targetA", targetAngles)
         for i in range(12):
             diff = 0.1*motorAngles[i] - targetAngles[i]
             if diff*diff > 200:
@@ -858,7 +890,7 @@ def popQueueIfEqual(data):
     if len(executionQueue):
         slotId = executionQueue[0]
         command = commandStorage[slotId][5:]
-        if command == data:
+        if command == data or command[0] == _CMD_EMPTY:
             executionQueue.pop(0)
 
 
@@ -1017,7 +1049,7 @@ def getCommand():
                     return executeCommand(getSpeedCmd(0, 0))
             elif(selection == _SELECT_RETURN):
                 if(pressed == {Button.BLUETOOTH}):
-                    syncWithTilt()
+                    executeCommand(pack('<3B11h',_CMD_SUBCMD, _SUBCMD_SYNC,0,0,0, 0,0,0, 0,0,0, 0,0,0))
                     selectedSpeed = 1000
                     buttonMode = _BUTTON_ACTIVE
                 else:
@@ -1031,32 +1063,42 @@ def getCommand():
                         if roll < 0:
                             selectedSpeed += 1
                         hub.speaker.beep(300 + 0.2*val, 10)
-                    displayHex(selectedSpeed)
+                    displaySelectHex(selectedSpeed)
                 elif selectedSpeed > 99:
                     if selectedSpeed % 100:
-                        selectedSlot = (selectedSlot & 0x0f) + int(0x10*0.01*(selectedSpeed - 101))
+                        if Button.BLUETOOTH in pressed:
+                            currentChar = ord(selectedName[-1])
+                            currentChar = (currentChar & 0x0F) + int(0x10*0.01*(selectedSpeed - 101))
+                            replaceLastChar(currentChar)
+                        else:
+                            selectedSlot = (selectedSlot & 0x0F) + int(0x10*0.01*(selectedSpeed - 101))
                     else:
-                        selectedSlot = (selectedSlot & 0xf0) + int(0.01*selectedSpeed - 1)
+                        if Button.BLUETOOTH in pressed:
+                            currentChar = ord(selectedName[-1])
+                            currentChar = (currentChar & 0xF0) + int(0.01*selectedSpeed - 1)
+                            replaceLastChar(currentChar)
+                        else:
+                            selectedSlot = (selectedSlot & 0xF0) + int(0.01*selectedSpeed - 1)
                     selectedSpeed = 0
                     # print("selected slot", hex(selectedSlot))
                     hub.speaker.beep(300, 20)
                 elif pitch < -15:
-                    displaySlot(selectedSlot)
+                    displaySlotName(selectedSlot)
                 elif pitch > 15:
-                    showSelection = False
-                    hub.display.text("{:02X}".format(selectedSlot))
+                    displayHex(selectedSlot)
                 elif Button.BLUETOOTH in pressed:
                     if not selectedName:
                         selectedName = "\x02"
                     currentChar = ord(selectedName[-1])
+                    showSelection = False
                     if len(selectedName) == 1:
-                        showSelection = False
                         hub.display.icon(_LEDCMDICONS[currentChar])
-                    else:
-                        showSelection = False
+                    elif len(selectedName) < 7:
                         hub.display.char(chr(currentChar))
+                    else:
+                        displayHex(currentChar)
                     if pressed == {Button.BLUETOOTH, Button.CENTER}:
-                        if ord(selectedName[0]) == _CMD_EMPTY:
+                        if len(selectedName) == 0 and ord(selectedName[0]) == _CMD_EMPTY:
                             selectedName = None
                             commandStorage[selectedSlot] = pack('<5sB12h', "\x00\x00\x00\x00\x00", _CMD_EMPTY, *[0]*12)
                             hub.speaker.beep(20, 20)
@@ -1064,27 +1106,42 @@ def getCommand():
                             hub.speaker.beep(500, 20)
                             hub.speaker.beep(600, 20)
                             buttonMode = _BUTTON_ACTIVE
+                            print(commandStorage)
                             return
-                        if len(selectedName) == 6:
+                        elif len(selectedName) == 6 and ord(selectedName[0]) == _CMD_ANGLE:
                             motorAngles = getEvolvedMotorAngles()
-                            selectedName = None
                             if None in motorAngles:
                                 hub.speaker.beep(20, 400)
                                 buttonMode = _BUTTON_ACTIVE
+                                selectedName = None
                                 return
                             else:
                                 for i in range(12):
-                                    motorAngles[i] = round(0.1*motorAngles[i])
-                                commandStorage[selectedSlot] = pack('<5sB12h', selectedName[1:], selectedName[0], *motorAngles)
+                                    motorAngles[i] = motorAngles[i]//10
+                                commandStorage[selectedSlot] = pack('<5sB12h', selectedName[1:], ord(selectedName[0]), *motorAngles)
                                 hub.speaker.beep(600, 20)
                                 hub.speaker.beep(500, 20)
                                 hub.speaker.beep(200, 20)
                                 hub.speaker.beep(20, 20)
                                 buttonMode = _BUTTON_ACTIVE
+                                selectedName = None
                                 print(commandStorage)
                                 return
+                        elif len(selectedName) == 30:
+                            commandStorage[selectedSlot] = pack('<5sB24s', selectedName[1:], ord(selectedName[0]), selectedName[6:])
+                            hub.speaker.beep(600, 20)
+                            hub.speaker.beep(500, 20)
+                            hub.speaker.beep(200, 20)
+                            hub.speaker.beep(20, 20)
+                            buttonMode = _BUTTON_ACTIVE
+                            selectedName = None
+                            print(commandStorage)
+                            return
                         else:
-                            selectedName += "A"
+                            if len(selectedName) < 6:
+                                selectedName += "A"
+                            else:
+                                selectedName += "\x00"
                             hub.speaker.beep(300, 20)
                             wait(200)
                             return
@@ -1096,27 +1153,43 @@ def getCommand():
                         currentChar -= 1
                         hub.speaker.beep(10, 10)
                         wait(200)
-
-                    if len(selectedName) == 1:
-                        if currentChar > 3:
-                            currentChar = 0
-                        elif currentChar < 0:
-                            currentChar = 3
-                    else:
-                        if currentChar > 0x7E:
-                            currentChar = 0x20
-                        elif currentChar < 0x20:
-                            currentChar = 0x7E
-                    selectedName = selectedName[:-1] + chr(currentChar)
+                    replaceLastChar(currentChar)
                     # print("name is", selectedName)
-                else:
-                    selectedName = None
             else:
                 selectedSpeed = 0
                 selectedName = None
 
 
-def displayHex(speed):
+def replaceLastChar(char):
+    global selectedName
+    if len(selectedName) == 1:
+        if char > 3:
+            char = 0
+        elif char < 0:
+            char = 3
+    elif len(selectedName) < 7:
+        if char > 0x7E:
+            char = 0x20
+        elif char < 0x20:
+            char = 0x7E
+    else:
+        if char > 0xFF:
+            char = 0
+        elif char < 0:
+            char = 0xFF
+    selectedName = selectedName[:-1] + chr(char)
+
+
+def displayHex(number):
+    global showSelection
+    showSelection = False
+    first = number // 0x10
+    second = number & 0x0F
+    leds = _NUMBERS[first] + [[0,0,0,0,0]] + _NUMBERS[second]
+    hub.display.icon(100*Matrix(leds).T)
+
+
+def displaySelectHex(speed):
     global showSelection
     if loopCounter < 250 or loopCounter > 750:
         showSelection = True
@@ -1124,19 +1197,27 @@ def displayHex(speed):
         showSelection = False
         _char = 0
         if speed % 100:
-            _char = int(0.01*(speed - 101))
+            _char = (speed - 101)//100
         else:
-            _char = int(0.01*speed - 1)
+            _char = speed//100 - 1
         hub.display.char("{:01X}".format(_char))
 
 
-def displaySlot(slot):
+def displaySlotName(slot):
     global showSelection
     showSelection = False
     if commandStorage[slot][5] == _CMD_EMPTY:
         hub.display.icon(_LEDCMDICONS[_CMD_EMPTY])
     else:
-        hub.display.text(unpack_from('<5s',commandStorage[slot])[0])
+        if loopCounter == 0:
+            hub.speaker.beep(100, 10)
+        if loopCounter % 200 > 190:
+            hub.display.off()
+        else:
+            _name = unpack_from('<5s',commandStorage[slot])[0]
+            _char = chr(_name[loopCounter//200])
+            hub.display.char(_char)
+        wait(2)
 
 
 def displayAngle(selectedMotor):
@@ -1149,7 +1230,7 @@ def displayAngle(selectedMotor):
         motorAngles = getEvolvedMotorAngles()
         angle = legAnglesFromMotorAngles(motorAngles)[selectedMotor]
         if not angle:
-            hub.display.char("+")
+            hub.display.icon(_LEDCMDICONS[_CMD_EMPTY])
             return
         if loopCounter < 550:
             hub.display.number(round(angle*180/pi))
@@ -1157,7 +1238,7 @@ def displayAngle(selectedMotor):
         else:
             tilt = legAnglesFromAccelerations(getDogAcceleration(), getTopAccelerations(), getBottomAccelerations())
             if not tilt:
-                hub.display.char("+")
+                hub.display.icon(_LEDCMDICONS[_CMD_EMPTY])
                 return
             hub.display.number(round((angle - tilt[selectedMotor])*180/pi))
             return
@@ -1171,7 +1252,6 @@ def setLedColor():
     h = 0
     s = 100
     v = 0
-    matrix = _LEDICONS[0]*0
     if(loopCounter < 10 or loopCounter > 990):
         v = 100
         s = 0
@@ -1182,29 +1262,32 @@ def setLedColor():
         v = 20 + 2e-4*(500 - loopCounter)**2
     if(status & 0b01111111 == 0b00100001):
         h = 240
-        ts = time.time()
-        for i in range(7):
-            matrix += 0.999**(ts - hubTimestamps[i])*_LEDICONS[i]
     elif(status & 0b01111111 == 0b00000001):
         h = 160
-        ts = time.time()
-        for i in range(7):
-            matrix += 0.999**(ts - hubTimestamps[i])*_LEDICONS[i]
     elif(status & 0b01000000 == 0b01000000): #selected
         if(selectedSpeed == 0):
             h = 60
         else:
             h = 300
             v = 0.1*abs(selectedSpeed)
-        matrix = _LEDICONS[selection]*(0.5 + 2e-6*(500 - loopCounter)**2)
     hub.light.on(Color(h, s, v))
     if showSelection:
-        hub.display.icon(matrix)
+        if(status & 0b01000000 == 0b01000000): #selected
+            hub.display.icon(_LEDSELECTICONS[selection]*(0.5 + 2e-6*(500 - loopCounter)**2))
+        else:
+            _matrix = 0.4*_LEDSELECTICONS[0]
+            _ts = time.time()
+            for i in range(7):
+                _dt = _ts - hubTimestamps[i]
+                _matrix += 0.999**_dt*_LEDSELECTICONS[i]
+            hub.display.icon(_matrix)
     loopCounter = (loopCounter + 1) % 1000
 
 
 def sendCommand(command):
-    global transmittedCommand, transmittedChecksum, commandCounter
+    global transmittedCommand, transmittedChecksum, commandCounter, transmissionCheck
+    if transmittedCommand == command:
+        return
     cmd = command[0]
     if cmd == _CMD_SUBCMD:
         radio.broadcast([bytearray([commandCounter]) + command[1:]])
@@ -1215,6 +1298,7 @@ def sendCommand(command):
         radio.broadcast([False, command[1:]])
         commandCounter = 0
     transmittedCommand = command
+    transmissionCheck = 0
     checksum = cmd
     for i in range(1, 25):
         checksum ^= command[i]

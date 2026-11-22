@@ -10,6 +10,7 @@ from umath import floor
 
 _HUBID = const(5)
 _MOTORPORTS = [Port.B, Port.D, Port.A, Port.C]
+_ORIENT = Axis.Z.T
 
 _CMD_EMPTY = const(0)
 _CMD_SPEED = const(1)
@@ -164,16 +165,15 @@ def executeCommand(data):
 
 
 def getSensorValues():
-    global motors, imuA, angles, speeds
-    imuA = list(Axis.Z.T*hub.imu.orientation())
-    for i in range(0, 4):
+    global imuA, angles, speeds
+    imuA = list(_ORIENT*hub.imu.orientation())
+    for i in range(4):
         try:
             angles[i] = motors[i].angle()
             speeds[i] = motors[i].speed(10)
             #print("angle is", angles[i], "speed", speeds[i])
         except:
             getMotor(_MOTORPORTS[i])
-
 
 
 def getCommand():
@@ -284,10 +284,10 @@ def setLedColor():
 
 
 def transmitSensorValues():
-    imuV = [0, 0, 0]
-    for j in range(3):
-        imuV[j] = floor(9806.65*imuA[j])
-    data = pack('<BB11h', status, currentChecksum, *imuV, floor(0.1*angles[0]), floor(0.1*angles[1]), floor(0.1*angles[2]), floor(0.1*angles[3]), *speeds)
+    _imuX = int(9806.65*imuA[0])
+    _imuY = int(9806.65*imuA[1])
+    _imuZ = int(9806.65*imuA[2])
+    data = pack('<BB11h', status, currentChecksum, _imuX, _imuY, _imuZ, angles[0]//10, angles[1]//10, angles[2]//10, angles[3]//10, *speeds)
     #print("data is", data)
     radio.broadcast([data])
 

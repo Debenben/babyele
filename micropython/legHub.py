@@ -12,6 +12,7 @@ _HUBID = const(1)
 _MOTORPORT = Port.A
 _TILTPORT = Port.B
 _DISTANCEPORT = Port.C
+_ORIENT = Axis.Z.T
 
 _CMD_EMPTY = const(0)
 _CMD_SPEED = const(1)
@@ -98,12 +99,19 @@ class TiltSensor(PUPDevice):
 class FusionDistanceSensor(PUPDevice):
     def __init__(self, port):
         self.io = PUPDevice(port)
-
-    param = [25.29, 29.0, 189.7, -0.6374]
+        self.param = [25.29, 29.0, 189.7, -0.6374]
 
     def distance(self):
-        val = self.read(8)
-        return min(param[0]*val[1] + param[1], param[2]*max(vals[3], 0.001)**param[3])
+        _, _d, _, _r = self.read(8)
+        _p = self.param
+        _dval = _p[0]*_d + _p[1]
+        if _r == 0:
+            return _dval
+        _rval = _p[2]*_r**_p[3]
+        if _dval < _rval:
+            return _dval
+        else:
+            return _rval
 
 
 def getSpeedCmd(speed):
@@ -243,9 +251,8 @@ def executeCommand(data):
 
 
 def getSensorValues():
-    global motor, tiltSensor, distanceSensor, angle, speed, imuA, tiltA, distance
-    imuA = list(Axis.Z.T*hub.imu.orientation())
-
+    global angle, speed, imuA, tiltA, distance
+    imuA = list(_ORIENT*hub.imu.orientation())
     try:
         angle = motor.angle()
         speed = motor.speed(10)
@@ -364,12 +371,13 @@ def setLedColor():
 
 
 def transmitSensorValues():
-    imuV = [0, 0, 0]
-    tiltV = [0, 0, 0]
-    for j in range(3):
-        tiltV[j] = floor(154.0966*tiltA[j])
-        imuV[j] = floor(9806.65*imuA[j])
-    data = pack('<BB9h', status, currentChecksum, *imuV, floor(0.1*angle), speed, *tiltV, distance)
+    _imuX = int(9806.65*imuA[0])
+    _imuY = int(9806.65*imuA[1])
+    _imuZ = int(9806.65*imuA[2])
+    _tiltX = round(154.0966*tiltA[0]) # avoid ValueError: float too big
+    _tiltY = round(154.0966*tiltA[1])
+    _tiltZ = round(154.0966*tiltA[2])
+    data = pack('<BB9h', status, currentChecksum, _imuX, _imuY, _imuZ, angle//10, speed, _tiltX, _tiltY, _tiltZ, int(distance))
     #print("data is", data)
     radio.broadcast([data])
 
