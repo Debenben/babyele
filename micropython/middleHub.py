@@ -11,9 +11,10 @@ from umath import floor
 _HUBID = const(5)
 _MOTORPORTS = [Port.B, Port.D, Port.A, Port.C]
 
-_CMD_SUBCMD = const(0)
+_CMD_EMPTY = const(0)
 _CMD_SPEED = const(1)
 _CMD_ANGLE = const(2)
+_CMD_SUBCMD = const(3)
 
 _SUBCMD_WAIT = const(0)
 _SUBCMD_SHUTDOWN = const(1)
@@ -23,6 +24,7 @@ _SUBCMD_EXECUTE = const(4)
 _SUBCMD_RESET_I = const(5)
 _SUBCMD_RESET_II = const(6)
 _SUBCMD_DIST_CALIB = const(7)
+_SUBCMD_SYNC = const(8)
 
 _CMD_SHUTDOWN_PACK = pack('<3B11h',_CMD_SUBCMD, _SUBCMD_SHUTDOWN, _HUBID, 0,0,0,0,0,0,0,0,0,0,0)
 
@@ -42,7 +44,7 @@ imuA = [0.0, 0.0, 0.0]
 angles = [0, 0, 0, 0]
 speeds = [0, 0, 0, 0]
 status = 0
-#commandStorage = [pack('<5sB12h','EMPTY', _CMD_SUBCMD, 0,0,0, 0,0,0, 0,0,0, 0,0,0)]*255
+#commandStorage = [pack('<5sB12h',"\x00\x00\x00\x00\x00", _CMD_EMPTY, 0,0,0, 0,0,0, 0,0,0, 0,0,0)]*255
 from commandStorageFile import commandStorage
 executionQueue = []
 
@@ -87,24 +89,35 @@ def getStatus():
 
 def updateCurrentCommand(data):
     global currentCommand, currentChecksum, commandTimestamp, executionQueue
-    commandTimestamp = time.time()
-    currentCommand = data
+    command = None
     checksum = 0
-    try:
-        for i in range(25):
-            checksum ^= data[i]
-    except:
-        #print("failed to calculate checksum")
-        return
-    currentChecksum = checksum
+    if len(data) == 1:
+        checksum = data[0][0] & (1 << _HUBID)
+        command = b'\x03' + data[0][1:]
+    elif len(data) == 2:
+        command = (b'\x01' if data[0] else b'\x02') + data[1]
+    else:
+        #print("received wrong command", data)
+        return False
+    for i in range(25):
+        checksum ^= command[i]
+    if currentChecksum != checksum:
+        currentChecksum = checksum
+        commandTimestamp = time.time()
+    if currentCommand == command:
+        return False
     executionQueue = []
+    currentCommand = command
+    return True
 
 
 def executeCommand(data):
     global commandStorage, executionQueue
     # print("execute", data, executionQueue)
     command = data[0]
-    if command == _CMD_SUBCMD:
+    if command == _CMD_EMPTY:
+        return
+    elif command == _CMD_SUBCMD:
         subcmd = data[1]
         if subcmd == _SUBCMD_WAIT:
             pass
@@ -172,19 +185,13 @@ def getCommand():
             executionQueue = []
             buttonMode = _BUTTON_ACTIVE
         else:
-            receive = radio.observe(0)
-            if receive:
-                command = None
-                if len(receive) == 1:
-                    command = receive[0]
-                elif len(receive) == 2:
-                    command = (b'\x01' if receive[0] else b'\x02') + receive[1]
-                else:
-                    #print("received wrong command", receive)
-                    return
-                if command != currentCommand:
-                    updateCurrentCommand(command)
-                    executeCommand(command)
+            receive = None
+            try: 
+                receive = radio.observe(0)
+            except:
+                pass
+            if receive and updateCurrentCommand(receive):
+                executeCommand(currentCommand)
             if len(executionQueue):
                 slotId = executionQueue[0]
                 command = commandStorage[slotId]

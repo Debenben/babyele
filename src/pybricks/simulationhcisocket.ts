@@ -230,22 +230,23 @@ class SimulationPybricksHub {
     if(data.length != 36) return;
     if(data.readUInt32BE(6) != 0xff970300) return; // manufacturer data, lego, lego, channel 0
     let command = data.readUInt8(10) >> 5; // true or false or binary -> speed or angle or subcmd
-    if(command == 6) command = 0; // binary array and length -> subcmd
+    if(command == 6) command = 3; // binary array and length -> subcmd
     else if(data.readUInt8(11) != 0xd8) return;
     const cmdData = Buffer.from(data.subarray(11, 36));
     cmdData[0] = command;
-    if(this.currentCommand && cmdData.equals(this.currentCommand)) return;
-    this.executionQueue = [];
     let checksum = 0;
+    if(command == 3) checksum ^= (data.readUInt8(11) & (1 << this.hubId));
     for(let i=0; i<25; i++) checksum ^= cmdData.readUInt8(i);
     this.currentChecksum = checksum;
+    if(this.currentCommand && cmdData.equals(this.currentCommand)) return;
+    this.executionQueue = [];
     this.currentCommand = cmdData;
     this.executeCommand(cmdData);
   }
 
   executeCommand(data) {
     let command = data.readUInt8(0);
-    if(command == 0) { //SUBCMD
+    if(command == 3) { //SUBCMD
       const subcmd = data.readUInt8(1);
       if(subcmd == 1) {
         const hubId  = data.readUInt8(2);

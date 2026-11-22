@@ -15,9 +15,10 @@ const LE_SET_ADVERTISING_DATA_CMD = 0x2008;
 const LE_SET_SCAN_RESPONSE_DATA_CMD = 0x2009;
 const LE_SET_ADVERTISE_ENABLE_CMD = 0x200a;
 
-const CMD_SUBCMD = 0;
+const CMD_EMPTY = 0;
 const CMD_SPEED = 1;
 const CMD_ANGLE = 2;
+const CMD_SUBCMD = 3;
 
 const SUBCMD_WAIT = 0;
 const SUBCMD_SHUTDOWN = 1;
@@ -27,6 +28,7 @@ const SUBCMD_EXECUTE = 4;
 const SUBCMD_RESET_I = 5;
 const SUBCMD_RESET_II = 6;
 const SUBCMD_DIST_CALIB = 7;
+const SUBCMD_SYNC = 8;
 
 class Command {
   data: Buffer
@@ -38,9 +40,7 @@ class Command {
     this.data = data;
     this.cmd = data[0] == 0xd9 ? CMD_SUBCMD : data[0] >> 5
     this.checksum = this.cmd;
-    let i = 1;
-    if(this.cmd > 0) i = 2;
-    for(; i<26; i++) this.checksum ^= data[i];
+    for(let i=2; i<26; i++) this.checksum ^= data[i];
     this.promise = new Promise<number>((resolve) => {
       this.callback = (exitStatus: number) => resolve(exitStatus);
     });
@@ -53,6 +53,7 @@ export class PybricksCommander implements CommanderAbstraction {
   currentCommand: Command;
   currentChecksums = [0,0,0,0,0,0];
   commandCounter = 0;
+  transmissionCheck = 0;
 
   constructor(dog: SensorAbstraction, socket: SocketAbstraction) {
     this.dog = dog;
@@ -74,12 +75,21 @@ export class PybricksCommander implements CommanderAbstraction {
     if(id == 0) { // external control command
       if(this.currentCommand) this.currentCommand.callback(0x24);
       this.currentCommand = new Command(data.subarray(19, 19 + 26));
-      this.setBroadcast(0, this.currentCommand.data);
       return;
     }
     this.currentChecksums[id - 1] = data.readUInt8(21);
-    if(this.currentCommand && this.currentChecksums[id -1] == this.currentCommand.checksum) {
+    //console.log("currentChecksums", id, this.currentChecksums);
+    if(this.currentCommand && this.currentChecksums[id -1] == (this.currentCommand.checksum ^ (this.commandCounter & ((this.currentCommand.cmd == CMD_SUBCMD) << id)))) {
       this.dog.notifyHubStatus(id - 1, data.readUInt8(20), Date.now(), data.readInt8(data.length - 1));
+      this.transmissionCheck |= (1 << id);
+      if(this.currentCommand.cmd == CMD_SUBCMD) {
+        this.commandCounter ^= (1 << id);
+	this.currentCommand.data[1] = this.commandCounter;
+        const msg = Buffer.alloc(26, 0);
+        msg.writeUInt8((6 << 5) | (25 & 0x1F), 0); // type: byte=6, length: 25
+        this.currentCommand.data.copy(msg, 1, 1, 26);
+        this.setBroadcast(0, msg);
+      }
     }
     if(id == 5) this.dog.notifyDogAcceleration([-data.readInt16LE(22), data.readInt16LE(26), -data.readInt16LE(24)]); // [-x, z, -y]
     const motorAngles = [[NaN,NaN,NaN],[NaN,NaN,NaN],[NaN,NaN,NaN],[NaN,NaN,NaN]] as Vec43
@@ -105,7 +115,7 @@ export class PybricksCommander implements CommanderAbstraction {
     }
     this.dog.notifyMotorAngles(motorAngles);
     this.dog.notifyMotorSpeeds(motorSpeeds);
-    if(this.currentCommand && this.currentChecksums.every(e => e == this.currentCommand.checksum)) {
+    if(this.currentCommand && (this.transmissionCheck & 0x7e == 0x7e)) {
       if(this.currentCommand.cmd != CMD_ANGLE || this.dog.motorAngles.every((e,i) => e.every((f,j) => Math.abs(f - 10*this.currentCommand.data.readInt16LE(2 + 6*i + 2*j)) < 200.0))) {
         // not requestMotorAngles command or motorAngles reached destination
         this.currentCommand.callback(0x22);
@@ -237,13 +247,16 @@ export class PybricksCommander implements CommanderAbstraction {
 
   sendCommand(command: number, data: Vec43 | Buffer) {
     if(this.currentCommand) this.currentCommand.callback(0x24);
+    this.transmissionCheck = 0;
     const msg = Buffer.alloc(26, 0);
     if(command == CMD_SUBCMD) {
       msg.writeUInt8((6 << 5) | (25 & 0x1F), 0); // type: byte=6, length: 25
+      msg.writeUInt8(this.commandCounter, 1);
     }
     else {
       msg.writeUInt8(command << 5, 0); // CMD_SPEED == True, CMD_ANGLE == False
       msg.writeUInt8((6 << 5) | (24 & 0x1F), 1); // type: byte=6, length: 24
+      this.commandCounter = 0;
     }
     if(Buffer.isBuffer(data)) {
       data.copy(msg, 2, 0, 24);
@@ -264,9 +277,7 @@ export class PybricksCommander implements CommanderAbstraction {
   async requestKeepalive() {
     await new Promise(resolve => setTimeout(resolve, 0));
     if(this.currentCommand) return;
-    this.commandCounter += 1;
-    if(this.commandCounter >= 2**16) this.commandCounter = 0;
-    return this.sendCommand(CMD_SUBCMD, [[SUBCMD_WAIT,0,this.commandCounter], [0,0,0], [0,0,0], [0,0,0]]);
+    return this.sendCommand(CMD_SUBCMD, [[SUBCMD_WAIT,0,0], [0,0,0], [0,0,0], [0,0,0]]);
   }
 
   async requestShutdown() {

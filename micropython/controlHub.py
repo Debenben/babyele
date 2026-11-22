@@ -9,9 +9,10 @@ from urandom import randint
 
 _HUBID = const(0)
 
-_CMD_SUBCMD = const(0)
+_CMD_EMPTY = const(0)
 _CMD_SPEED = const(1)
 _CMD_ANGLE = const(2)
+_CMD_SUBCMD = const(3)
 
 _SUBCMD_WAIT = const(0)
 _SUBCMD_SHUTDOWN = const(1)
@@ -21,6 +22,7 @@ _SUBCMD_EXECUTE = const(4)
 _SUBCMD_RESET_I = const(5)
 _SUBCMD_RESET_II = const(6)
 _SUBCMD_DIST_CALIB = const(7)
+_SUBCMD_SYNC = const(8)
 
 _CMD_SHUTDOWN_PACK = pack('<3B11h',_CMD_SUBCMD, _SUBCMD_SHUTDOWN, _HUBID, 0,0,0,0,0,0,0,0,0,0,0)
 
@@ -188,6 +190,7 @@ commandCounter = 0
 buttonMode = _BUTTON_INACTIVE
 transmittedCommand = None
 transmittedChecksum = 0
+transmissionCheck = 0
 selection = _SELECT_RETURN
 selectedSpeed = 0
 selectedSlot = 0
@@ -199,7 +202,7 @@ hubSensorData = [None, None, None, None, None, None, None]
 hubTimestamps = [-100000, -100000, -100000, -100000, -100000, -100000, -100000]
 hubChecksums = [0, 0, 0, 0, 0, 0, 0]
 status = 0
-#commandStorage = [pack('<5sB12h','EMPTY', _CMD_SUBCMD, 0,0,0, 0,0,0, 0,0,0, 0,0,0)]*255
+#commandStorage = [pack('<5sB12h',"\x00\x00\x00\x00\x00", _CMD_EMPTY, 0,0,0, 0,0,0, 0,0,0, 0,0,0)]*255
 from commandStorageFile import commandStorage
 executionQueue = []
 
@@ -717,6 +720,7 @@ def moveLegPositions(moveSpeed):
 def syncWithTilt():
     legAngles = legAnglesFromAccelerations(getDogAcceleration(), getTopAccelerations(), getBottomAccelerations())
     if legAngles is None:
+        hub.speaker.beep(20, 400)
         return
     motorAngles = motorAnglesFromLegAngles(legAngles)
     for i in range(12):
@@ -751,24 +755,34 @@ def getStatus():
 
 def updateCurrentCommand(data):
     global hubSensorData, hubChecksums, hubTimestamps, executionQueue
-    hubTimestamps[0] = time.time()
-    hubSensorData[0] = data
+    command = None
     checksum = 0
-    try:
-        for i in range(25):
-            checksum ^= data[i]
-    except:
-        #print("failed to calculate checksum")
-        return
+    if len(data) == 1:
+        checksum = data[0][0] & (1 << _HUBID)
+        command = b'\x03' + data[0][1:]
+    elif len(data) == 2:
+        command = (b'\x01' if data[0] else b'\x02') + data[1]
+    else:
+        # print("received wrong command", receive)
+        return False  
+    for i in range(25):
+        checksum ^= command[i]
     hubChecksums[0] = checksum
+    if hubSensorData[0] == command:
+        return False
     executionQueue = []
+    hubTimestamps[0] = time.time()
+    hubSensorData[0] = command
+    return True
 
 
 def executeCommand(data):
     global commandStorage, executionQueue
     # print("execute", data, executionQueue)
     command = data[0]
-    if command == _CMD_SUBCMD:
+    if command == _CMD_EMPTY:
+        popQueueIfEqual(data)
+    elif command == _CMD_SUBCMD:
         subcmd = data[1]
         if subcmd == _SUBCMD_WAIT:
             sendCommand(data)
@@ -802,7 +816,7 @@ def executeCommand(data):
 
 
 def getSensorData():
-    global hubSensorData, hubTimestamps, hubChecksums, commandCounter
+    global hubSensorData, hubTimestamps, hubChecksums, commandCounter, transmissionCheck
     for i in range(1, 7):
         receive = None
         try:
@@ -816,17 +830,14 @@ def getSensorData():
             else:
                 hubSensorData[i] = data
                 hubTimestamps[i] = time.time()
-            try:
-                hubChecksums[i] = receive[0][1]
-            except:
-                #print("failed to unpack", receive)
-                pass
-            #print("receive", i, hubSensorData[i], status)
-    if not transmittedCommand:
+            hubChecksums[i] = receive[0][1]
+            if hubChecksums[i] == (transmittedChecksum ^ (commandCounter & (1 << i))):
+                transmissionCheck |= (1 << i)
+                if transmittedCommand[0] == _CMD_SUBCMD:
+                    commandCounter ^= (1 << i)
+                    sendCommand(transmittedCommand)
+    if not (transmissionCheck & 0x7e) == 0x7e:
         return
-    for i in range(1, 7):
-        if hubChecksums[i] and hubChecksums[i] != transmittedChecksum:
-            return
     if transmittedCommand[0] == _CMD_ANGLE:
         motorAngles = getEvolvedMotorAngles()
         targetAngles = unpack_from('<B12h', transmittedCommand)[1:]
@@ -837,13 +848,9 @@ def getSensorData():
             diff = 0.1*motorAngles[i] - targetAngles[i]
             if diff*diff > 200:
                 return
-    #print("all checksums", hubChecksums[i])
-    commandCounter += 1
-    if commandCounter >= 2**16:
-        commandCounter = 0
     popQueueIfEqual(transmittedCommand)
     if len(executionQueue) == 0:
-        sendCommand(pack('<3B11h',_CMD_SUBCMD, _SUBCMD_WAIT,0,0,commandCounter, 0,0,0, 0,0,0, 0,0,0))
+        sendCommand(pack('<3B11h',_CMD_SUBCMD, _SUBCMD_WAIT,0,0,0, 0,0,0, 0,0,0, 0,0,0))
 
 
 def popQueueIfEqual(data):
@@ -868,19 +875,13 @@ def getCommand():
             buttonMode = _BUTTON_ACTIVE
             selection = _SELECT_RETURN
         else:
-            receive = radio.observe(0)
-            if receive:
-                command = None
-                if len(receive) == 1:
-                    command = receive[0]
-                elif len(receive) == 2:
-                    command = (b'\x01' if receive[0] else b'\x02') + receive[1]
-                else:
-                    #print("received wrong command", receive)
-                    return
-                if command != hubSensorData[0]:
-                    updateCurrentCommand(command)
-                    executeCommand(command)
+            receive = None
+            try:
+                receive = radio.observe(0)
+            except:
+                pass
+            if receive and updateCurrentCommand(receive):
+                executeCommand(hubSensorData[0])
             if len(executionQueue):
                 slotId = executionQueue[0]
                 command = commandStorage[slotId][5:]
@@ -1055,9 +1056,9 @@ def getCommand():
                         showSelection = False
                         hub.display.char(chr(currentChar))
                     if pressed == {Button.BLUETOOTH, Button.CENTER}:
-                        if ord(selectedName[0]) == _CMD_SUBCMD: # _CMD_EMPTY
+                        if ord(selectedName[0]) == _CMD_EMPTY:
                             selectedName = None
-                            commandStorage[selectedSlot] = pack('<5sB12h', "\x00\x00\x00\x00\x00", _CMD_SUBCMD, *[0]*12) # _CMD_EMPTY
+                            commandStorage[selectedSlot] = pack('<5sB12h', "\x00\x00\x00\x00\x00", _CMD_EMPTY, *[0]*12)
                             hub.speaker.beep(20, 20)
                             hub.speaker.beep(200, 20)
                             hub.speaker.beep(500, 20)
@@ -1132,8 +1133,8 @@ def displayHex(speed):
 def displaySlot(slot):
     global showSelection
     showSelection = False
-    if commandStorage[slot][5] == _CMD_SUBCMD: # _CMD_EMPTY
-        hub.display.icon(_LEDCMDICONS[_CMD_SUBCMD]) # _CMD_EMPTY
+    if commandStorage[slot][5] == _CMD_EMPTY:
+        hub.display.icon(_LEDCMDICONS[_CMD_EMPTY])
     else:
         hub.display.text(unpack_from('<5s',commandStorage[slot])[0])
 
@@ -1203,22 +1204,24 @@ def setLedColor():
 
 
 def sendCommand(command):
-    global transmittedCommand, transmittedChecksum
+    global transmittedCommand, transmittedChecksum, commandCounter
     cmd = command[0]
     if cmd == _CMD_SUBCMD:
-        radio.broadcast([command])
+        radio.broadcast([bytearray([commandCounter]) + command[1:]])
     elif cmd == _CMD_SPEED:
         radio.broadcast([True, command[1:]])
+        commandCounter = 0
     elif cmd == _CMD_ANGLE:
         radio.broadcast([False, command[1:]])
+        commandCounter = 0
     transmittedCommand = command
-    checksum = 0
-    for i in range(25):
+    checksum = cmd
+    for i in range(1, 25):
         checksum ^= command[i]
     transmittedChecksum = checksum
 
 
-sendCommand(pack('<3B11h',_CMD_SUBCMD, _SUBCMD_WAIT,0,0,commandCounter, 0,0,0, 0,0,0, 0,0,0))
+sendCommand(pack('<3B11h',_CMD_SUBCMD, _SUBCMD_WAIT,0,0,0, 0,0,0, 0,0,0, 0,0,0))
 while(True):
     getSensorData()
     getCommand()
