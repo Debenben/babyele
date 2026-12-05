@@ -145,7 +145,7 @@ export class ThreePrint extends Grid {
         callback([(i==0)*(1 - info.buttonIndex), (i==1)*(1 - info.buttonIndex), (i==2)*(1 - info.buttonIndex)] as vec3);
       });
       it.onPointerUpObservable.add(() => {
-        it.color = "white";
+        it.color = "lightgrey";
         callback([0,0,0] as vec3);
       });
     }

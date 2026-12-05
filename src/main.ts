@@ -14,6 +14,7 @@ async function createWindow() {
     height: 600,
     width: 800,
     backgroundColor: '#0f0f1f',
+    icon: 'public/logo.png',
     webPreferences: { nodeIntegration: true, contextIsolation: false, sandbox: false },
   });
 
